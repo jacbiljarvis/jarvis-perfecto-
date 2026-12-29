@@ -1,5 +1,14 @@
-const C = "jarvix-perfecto-6";
-const F = ["./", "index.html", "style.css", "app.js", "dia3.js", "reactor.js", "encendido.js", "manifest.json", "reactor.jpg", "mini.jpg", "chat.jpg", "imagen.jpg", "energia.jpg", "icon-192.png", "icon-512.png", "https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js"];
+const C = "jarvis-hud-v1";
+const F = [
+  "./",
+  "index.html",
+  "style.css",
+  "app.js",
+  "reactor.js",
+  "manifest.json",
+  "icon-192.png",
+  "icon-512.png"
+];
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
@@ -9,12 +18,11 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((n) => n.startsWith("jarvix-perfecto-") && n !== C).map((n) => caches.delete(n))))
+      .then((keys) => Promise.all(keys.filter((n) => n !== C).map((n) => caches.delete(n))))
       .then(() => self.clients.claim())
   );
 });
 
-// Network-first para ver cambios al instante; si no hay red, usa caché offline
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   e.respondWith(
