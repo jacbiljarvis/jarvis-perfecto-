@@ -50,3 +50,69 @@ CREATE TABLE IF NOT EXISTS memories (
 CREATE INDEX IF NOT EXISTS idx_messages_chat_created ON messages(chat_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_reminders_done_due ON reminders(done, due_at);
 CREATE INDEX IF NOT EXISTS idx_memories_expires ON memories(expires_at);
+
+-- Sistema de agentes de JARVIS (110 subordinados; JARVIS CEO es el supervisor).
+CREATE TABLE IF NOT EXISTS agents (
+  id TEXT PRIMARY KEY,
+  nombre TEXT NOT NULL,
+  area TEXT NOT NULL,
+  jefe_directo_id TEXT REFERENCES agents(id) ON DELETE SET NULL,
+  rango TEXT NOT NULL CHECK (rango IN ('capitan', 'lider', 'trabajador')),
+  tarea TEXT NOT NULL,
+  valor_generado REAL NOT NULL DEFAULT 0,
+  estado TEXT NOT NULL DEFAULT 'active' CHECK (estado IN ('active', 'paused')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_agents_boss ON agents(jefe_directo_id);
+CREATE INDEX IF NOT EXISTS idx_agents_status_rank ON agents(estado, rango);
+
+CREATE TABLE IF NOT EXISTS agent_proposals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  agent_id TEXT REFERENCES agents(id) ON DELETE SET NULL,
+  contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
+  tipo TEXT NOT NULL,
+  titulo TEXT NOT NULL,
+  contenido TEXT NOT NULL DEFAULT '',
+  source_key TEXT UNIQUE,
+  estado TEXT NOT NULL DEFAULT 'pending' CHECK (estado IN ('pending', 'approved', 'rejected')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  approved_at TEXT DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_proposals_state ON agent_proposals(estado, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS agent_finances (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  agent_id TEXT REFERENCES agents(id) ON DELETE SET NULL,
+  contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('income', 'receivable')),
+  amount REAL NOT NULL CHECK (amount > 0),
+  currency TEXT NOT NULL DEFAULT 'NIO',
+  description TEXT NOT NULL,
+  due_at TEXT DEFAULT '',
+  paid INTEGER NOT NULL DEFAULT 0 CHECK (paid IN (0, 1)),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_finances_kind_date ON agent_finances(kind, created_at DESC, paid);
+
+CREATE TABLE IF NOT EXISTS agent_notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  reminder_id INTEGER NOT NULL REFERENCES reminders(id) ON DELETE CASCADE,
+  notify_on TEXT NOT NULL,
+  title TEXT NOT NULL,
+  due_at TEXT DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (reminder_id, notify_on)
+);
+
+CREATE TABLE IF NOT EXISTS agent_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  report_date TEXT NOT NULL,
+  slot TEXT NOT NULL CHECK (slot IN ('manana', 'noche')),
+  summary TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (report_date, slot)
+);

@@ -26,21 +26,37 @@ App web móvil / PWA futurista estilo **Iron Man**, nivel película: fondo negro
 - **Worker + D1**: recordatorios y contactos CRUD; listado de chats y mensajes; el formulario Enviar registra el mensaje saliente en D1.
 - **JARVIS**: las preguntas pasan a `/api/assistant` cuando se configura el Worker. Memorias persistentes con retención de 180 días si la tabla opcional `memories` fue creada.
 - **Panel Maestro**: se abre con cinco toques en la J del avatar de Mi Panel y PIN de 4–6 dígitos; conserva gráficos y mapa del diseño existente.
-- **Conexión**: la URL predeterminada es `https://jarvix-worker.jtsolucionesni.workers.dev`. La `ADMIN_KEY` solo se guarda en el almacenamiento local del navegador, nunca en el código ni en el ZIP.
+- **Conexión**: la URL predeterminada es `https://jarvix-worker.jtsolucionesni.workers.dev`. El secreto de acceso solo se guarda en el almacenamiento local del navegador; nunca se incluye en el código.
+- **JARVIS CEO y jerarquía**: el primer acceso a `GET /api/agents/jerarquia` crea 110 roles D1: 11 capitanes, 22 líderes y 77 trabajadores. El CEO es el supervisor conceptual; los trabajadores se distribuyen en equipos de 3–4. La jerarquía se muestra plegada en el Panel Maestro.
+- **Aprobación del Dueño**: las propuestas de venta e ideas quedan pendientes; los botones SÍ/NO y APROBAR TODO solo registran una decisión. Ninguna ruta de agente entrega mensajes a servicios externos.
+- **Control**: se puede pausar un agente desde la jerarquía. Los trabajos automáticos comprueban que trabajador, líder y capitán sigan activos.
+- **Dinero**: el Panel Maestro permite registrar ingresos y cuentas por cobrar; estas cifras son manuales y no se infieren de mensajes.
+- **Anticipación**: los mensajes entrantes con señales de compra pueden crear un borrador de seguimiento pendiente; las notificaciones de recordatorio se encolan solo para un día antes. No hay envío push/email configurado.
+- **Reportes e ideas**: el Worker incluye trabajos programados para guardar un reporte de mañana y noche y una idea diaria en D1. No se añadieron triggers al archivo de Wrangler ni se cambió la configuración de Cloudflare; esos trabajos solo se ejecutan si ya hay una programación activa en Cloudflare.
 
 ## Configuración
 
-1. En Cloudflare, configura `ADMIN_KEY` como secret del Worker (`wrangler secret put ADMIN_KEY`) y comprueba el binding D1 `DB` para `jarvix-db`.
-2. Ejecuta `schema.sql` en D1 para crear las tablas base y la tabla `memories` de retención semestral.
-3. Abre la app y pulsa **Configurar conexión segura**; pega la `ADMIN_KEY` y usa **Guardar y probar**.
-4. No publiques ni compartas esa clave. Para volver a quitarla de este navegador, usa **Desconectar**.
+1. En Cloudflare, configura `JARVIX_ACCESS_SECRET` como secret del Worker (`wrangler secret put JARVIX_ACCESS_SECRET`) y comprueba el binding D1 `DB` para `jarvix-db`.
+2. Configura también `WEBHOOK_VERIFY_TOKEN` como secret remoto si utilizas el webhook.
+3. Ejecuta `schema.sql` en D1 para crear las tablas base y la tabla `memories` de retención semestral.
+4. Abre la app y pulsa **Configurar conexión segura**; pega el secreto de acceso y usa **Guardar y probar**.
+5. No publiques ni compartas ese valor. Para quitarlo de este navegador, usa **Desconectar**.
 
 `wrangler.toml` conserva el marcador `REEMPLAZA_CON_TU_DATABASE_ID`: antes de desplegar con Wrangler, coloca el ID real de D1. No hace falta redeplegar si el Worker indicado ya está publicado y configurado.
 
 **Límite de envío:** el Worker actual no integra proveedor de WhatsApp/SMS. La pestaña Enviar registra el mensaje en `messages` con dirección `out`; no afirma que el destinatario lo haya recibido.
 
+**Programación:** el código genera reportes a las 07:00 y 21:00 de Managua (13:00 y 03:00 UTC), más ideas y avisos previos. La configuración de Cloudflare no se modifica desde este cambio.
+
+## API de agentes
+
+- `GET /api/agents/jerarquia`: siembra idempotentemente los 110 roles y devuelve jerarquía, tres prioridades del CEO, reportes de capitanes, métricas y propuestas pendientes.
+- `POST /api/agents/aprobar-todo`: registra aprobación para todas las propuestas pendientes; no llama servicios de envío.
+- `POST /api/agents/:id/pausar`: pausa un agente; los trabajos de un área requieren que trabajador, líder y capitán estén activos.
+- `POST /api/agents/propuestas/:id/aprobar` y `/rechazar`: registra la decisión del Dueño para una propuesta individual.
+- `POST /api/agents/finanzas`: registra un ingreso o cuenta por cobrar para el panel.
+
 ## Archivos de entrega
 
 - `worker.js`: Worker Cloudflare con rutas CRM, asistente, memoria y estadísticas.
-- `jarvis-perfecto-frontend.zip`: copia empaquetada del repositorio con esta interfaz y documentación.
 - `README.md`: configuración, alcance y límites de la integración.

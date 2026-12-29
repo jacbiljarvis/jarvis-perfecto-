@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Inter:wght@300;400;500;600&family=Orbitron:wght@400;500;600;700;800&family=Outfit:wght@200;300;400;500&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <!-- Marco de dispositivo responsive: 390x844 en escritorio, 100% fluido en móvil -->
@@ -947,9 +947,9 @@
               <h3 id="title-api">Conexión JARVIX</h3>
               <button class="modal-close" type="button" data-close-modal aria-label="Cerrar">×</button>
             </div>
-            <p class="modal-desc">La URL del Worker viene preconfigurada. Introduce el ADMIN_KEY como secreto local del dispositivo; no se incluye en el repositorio.</p>
+            <p class="modal-desc">La URL del Worker viene preconfigurada. Introduce el secreto de acceso configurado en Cloudflare; solo se guarda en este dispositivo.</p>
             <div class="hud-field"><label for="api-url-input">URL DEL WORKER</label><div class="hud-input-wrap"><input id="api-url-input" type="url" value="https://jarvix-worker.jtsolucionesni.workers.dev"></div></div>
-            <div class="hud-field"><label for="api-key-input">ADMIN_KEY</label><div class="hud-input-wrap"><input id="api-key-input" type="password" autocomplete="off" placeholder="Pega tu clave de Cloudflare Worker"></div></div>
+            <div class="hud-field"><label for="api-key-input">SECRETO DE ACCESO</label><div class="hud-input-wrap"><input id="api-key-input" type="password" autocomplete="off" placeholder="Pega el secreto de acceso"></div></div>
             <p class="modal-status" id="api-modal-status" role="status"></p>
             <div class="modal-actions"><button type="button" class="btn-outline-gold" id="api-disconnect">Desconectar</button><button type="button" class="btn-neon-blue" id="api-connect">Guardar y probar</button></div>
           </div>
@@ -1084,8 +1084,8 @@
               <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             </span>
             <div class="pm-kpi-copy">
-              <strong id="pm-stat-total">0</strong>
-              <small>Usuarios</small>
+              <strong id="pm-stat-total">C$0</strong>
+              <small>Hoy gané</small>
             </div>
             <i class="pm-kpi-bar"><b id="pm-bar-total" style="width:100%"></b></i>
           </div>
@@ -1095,8 +1095,8 @@
               <svg viewBox="0 0 24 24"><path d="M3 18h18l-1.5-10-4.5 4L12 5l-3 7-4.5-4z" fill="currentColor" stroke="none"/></svg>
             </span>
             <div class="pm-kpi-copy">
-              <strong id="pm-stat-pro">0</strong>
-              <small>PRO</small>
+              <strong id="pm-stat-pro">C$0</strong>
+              <small>Me deben</small>
             </div>
             <i class="pm-kpi-bar"><b id="pm-bar-pro" style="width:60%"></b></i>
           </div>
@@ -1107,7 +1107,7 @@
             </span>
             <div class="pm-kpi-copy">
               <strong id="pm-stat-free">0</strong>
-              <small>Gratis</small>
+              <small>Pendientes</small>
             </div>
             <i class="pm-kpi-bar"><b id="pm-bar-free" style="width:40%"></b></i>
           </div>
@@ -1117,8 +1117,8 @@
               <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
             </span>
             <div class="pm-kpi-copy">
-              <strong id="pm-stat-blocked">0</strong>
-              <small>Bloqueados</small>
+              <strong id="pm-stat-blocked">110</strong>
+              <small>Agentes activos</small>
             </div>
             <i class="pm-kpi-bar"><b id="pm-bar-blocked" style="width:20%"></b></i>
           </div>
@@ -1129,15 +1129,15 @@
           <div class="pm-glass-panel pm-activity-card">
             <div class="pm-panel-head">
               <div>
-                <h3>Actividad de Usuarios</h3>
+                <h3>Actividad del Sistema</h3>
                 <span class="pm-panel-sub" id="pm-summary-mem">Memoria: 0 ítems · 0 KB</span>
               </div>
               <button type="button" class="pm-range-btn" id="pm-range-btn">7 días ▾</button>
             </div>
             <div id="pm-activity-chart" class="pm-chart-host"></div>
             <div class="pm-chart-legend">
-              <span><i class="pm-leg-dot blue"></i>Activos</span>
-              <span><i class="pm-leg-dot gold"></i>Pico</span>
+              <span><i class="pm-leg-dot blue"></i>Agentes</span>
+              <span><i class="pm-leg-dot gold"></i>Valor</span>
             </div>
           </div>
 
@@ -1208,7 +1208,7 @@
           </div>
           <div class="pm-globe-stage">
             <canvas id="pm-globe-canvas" aria-label="Mapa global holográfico en vivo"></canvas>
-            <span class="pm-globe-pill" id="pm-globe-pill">5 usuarios</span>
+            <span class="pm-globe-pill" id="pm-globe-pill">110 agentes</span>
           </div>
           <div class="pm-globe-foot">
             <div class="pm-region-list">
@@ -1220,46 +1220,101 @@
           </div>
         </div>
 
-        <!-- Sección de Usuarios -->
-        <div class="pm-users-head" id="pm-users-section">
-          <div>
-            <h3>Usuarios <span id="pm-users-count">0</span></h3>
+        <section class="pm-agent-panel pm-glass-panel">
+          <div class="pm-panel-head">
+            <div>
+              <h3>JARVIS CEO · Hoy</h3>
+              <span class="pm-panel-sub">Tres prioridades, sin ruido</span>
+            </div>
+            <span class="pm-live-badge"><i class="pm-dot-green" aria-hidden="true"></i>Dueño aprueba</span>
           </div>
-          <button type="button" class="pm-link-btn" id="pm-btn-reset-filter">Ver todos ›</button>
-        </div>
+          <ol id="pm-ceo-brief" class="pm-ceo-brief">
+            <li>Cargando las tres prioridades de hoy…</li>
+          </ol>
+          <p id="pm-agent-status" class="pm-agent-status" role="status"></p>
+          <button type="button" class="pm-link-btn" id="pm-connect-worker">Configurar conexión del Worker ›</button>
+        </section>
 
-        <div class="pm-controls-row">
-          <input id="pm-search" type="search" placeholder="Buscar usuario..." aria-label="Buscar usuario">
-        </div>
-
-        <div class="pm-filter-chips" role="tablist" aria-label="Filtrar usuarios">
-          <button type="button" class="pm-chip is-active" data-pm-filter="all">Todos</button>
-          <button type="button" class="pm-chip" data-pm-filter="pro">PRO</button>
-          <button type="button" class="pm-chip" data-pm-filter="free">Gratis</button>
-          <button type="button" class="pm-chip" data-pm-filter="blocked">Bloqueados</button>
-        </div>
-
-        <div id="pm-add-form" class="pm-add-form" hidden>
-          <div class="pm-add-head">
-            <strong>Registrar usuario local</strong>
-            <button type="button" class="pm-mini-close" id="pm-add-cancel" aria-label="Cancelar">×</button>
+        <section class="pm-agent-panel pm-glass-panel">
+          <div class="pm-panel-head">
+            <div>
+              <h3>Por aprobar <span id="pm-proposal-count">0</span></h3>
+              <span class="pm-panel-sub">Borradores e ideas; no se envía nada automáticamente</span>
+            </div>
+            <button type="button" class="pm-btn-gold" id="pm-approve-all">APROBAR TODO</button>
           </div>
-          <div class="pm-add-grid">
-            <input id="pm-add-name" type="text" placeholder="Nombre del usuario" maxlength="32">
-            <select id="pm-add-plan" aria-label="Plan">
-              <option value="free">Gratis</option>
-              <option value="pro">PRO</option>
+          <div id="pm-agent-proposals" class="pm-agent-list"></div>
+        </section>
+
+        <section class="pm-agent-panel pm-glass-panel">
+          <div class="pm-panel-head">
+            <div>
+              <h3>Reportes de capitanes</h3>
+              <span class="pm-panel-sub">Un reporte breve por área</span>
+            </div>
+          </div>
+          <div id="pm-captain-reports" class="pm-agent-list"></div>
+        </section>
+
+        <section class="pm-agent-panel pm-glass-panel">
+          <div class="pm-panel-head">
+            <div>
+              <h3>Recordatorios de mañana</h3>
+              <span class="pm-panel-sub">Aviso un día antes; nunca el mismo día</span>
+            </div>
+          </div>
+          <div id="pm-agent-reminders" class="pm-agent-list"></div>
+        </section>
+
+        <details class="pm-agent-panel pm-glass-panel pm-hierarchy-details">
+          <summary class="pm-hierarchy-summary">
+            <strong>Jerarquía de agentes</strong>
+            <span>110 roles · 11 capitanes · 22 líderes · 77 trabajadores</span>
+          </summary>
+          <div id="pm-agent-hierarchy" class="pm-agent-list"></div>
+        </details>
+
+        <section class="pm-agent-panel pm-glass-panel">
+          <div class="pm-panel-head">
+            <div>
+              <h3>Dinero</h3>
+              <span class="pm-panel-sub">Registra ingresos y cuentas por cobrar</span>
+            </div>
+          </div>
+          <form id="pm-finance-form" class="pm-finance-form">
+            <select id="pm-finance-kind" aria-label="Tipo de movimiento">
+              <option value="income">Ingreso recibido</option>
+              <option value="receivable">Me deben</option>
             </select>
-          </div>
-          <div class="pm-add-grid">
-            <input id="pm-add-level" type="number" min="1" max="99" value="1" placeholder="Nivel" aria-label="Nivel">
-            <button type="button" class="pm-btn-gold" id="pm-add-save">Guardar</button>
-          </div>
-        </div>
+            <input id="pm-finance-amount" type="number" min="0.01" step="0.01" placeholder="Monto" required>
+            <select id="pm-finance-currency" aria-label="Moneda">
+              <option value="NIO">Córdobas (C$)</option>
+              <option value="USD">Dólares (US$)</option>
+            </select>
+            <select id="pm-finance-contact" aria-label="Contacto que paga o debe">
+              <option value="">Contacto (necesario para deuda)</option>
+            </select>
+            <select id="pm-finance-agent" aria-label="Agente al que atribuir ingreso">
+              <option value="">Atribución de ingreso (opcional)</option>
+            </select>
+            <input id="pm-finance-description" type="text" maxlength="180" placeholder="Concepto" required>
+            <input id="pm-finance-due" type="date" aria-label="Fecha límite de pago">
+            <button class="pm-btn-gold" type="submit">Guardar movimiento</button>
+          </form>
+          <div id="pm-finance-entries" class="pm-agent-list"></div>
+        </section>
 
-        <div class="pm-users-list" id="pm-users-list"></div>
+        <section class="pm-agent-panel pm-glass-panel">
+          <div class="pm-panel-head">
+            <div>
+              <h3>Resúmenes programados</h3>
+              <span class="pm-panel-sub">07:00 y 21:00 · hora de Managua</span>
+            </div>
+          </div>
+          <div id="pm-agent-reports" class="pm-agent-list"></div>
+        </section>
 
-        <div class="pm-local-note">Registro local del dispositivo · Sin servidor remoto conectado</div>
+        <div class="pm-local-note" id="pm-agent-footnote">JARVIS prepara; solo el Dueño aprueba. No hay envíos externos conectados.</div>
 
         <footer class="pm-footer">
           <button type="button" class="pm-logout-btn" id="pm-btn-lock-exit">Bloquear y salir del Panel Maestro</button>
@@ -1280,9 +1335,9 @@
           <canvas id="pm-dock-reactor-canvas" aria-hidden="true"></canvas>
           <small>JARVIS</small>
         </button>
-        <button type="button" class="pm-dock-btn" data-pm-jump="pm-users-section">
+        <button type="button" class="pm-dock-btn" data-pm-jump="pm-agent-hierarchy">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>
-          <span>Usuarios</span>
+          <span>Agentes</span>
         </button>
         <button type="button" class="pm-dock-btn" id="pm-dock-exit">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
@@ -1303,8 +1358,8 @@
     </section>
   </div>
 
-  <script src="reactor.js?v=8"></script>
-  <script src="panel-maestro-fx.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="reactor.js?v=9"></script>
+  <script src="panel-maestro-fx.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

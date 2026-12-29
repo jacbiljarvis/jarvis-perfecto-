@@ -2,11 +2,10 @@
 // JARVIX Worker — Asistente Personal + CRM Privado de Jacbil
 // URL: https://jarvix-worker.jtsolucionesni.workers.dev
 // DB:  Cloudflare D1 (binding: DB, database: jarvix-db)
-// Auth: Header Authorization: Bearer ADMIN_KEY (configurado en Secrets)
-// Webhook WhatsApp: /webhook (Verify Token: JARVIX-2026 — sin envío activo aún)
+// Auth: secret JARVIX_ACCESS_SECRET configurado en Cloudflare.
+// Webhook WhatsApp: /webhook (secreto de verificación configurado en Cloudflare).
 // =====================================================================
 
-const DEFAULT_VERIFY_TOKEN = "JARVIX-2026";
 const RETENTION_DAYS = 180; // 6 meses de memoria JARVIX
 
 // ---------- CORS Helpers ----------
@@ -15,7 +14,7 @@ function corsHeaders(request) {
   return {
     "Access-Control-Allow-Origin": origin === "null" ? "*" : origin,
     "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-    "Access-Control-Allow-Headers": "Authorization,Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type,X-Jarvix-Access",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
   };
@@ -49,12 +48,10 @@ function timingSafeEqual(a, b) {
 }
 
 function isAuthorized(request, env) {
-  const adminKey = String(env.ADMIN_KEY || "").trim();
-  if (!adminKey) return false;
-  const auth = request.headers.get("Authorization") || "";
-  if (!auth.startsWith("Bearer ")) return false;
-  const token = auth.slice(7).trim();
-  return timingSafeEqual(token, adminKey);
+  const accessSecret = String(env.JARVIX_ACCESS_SECRET || "").trim();
+  if (!accessSecret) return false;
+  const supplied = request.headers.get("X-Jarvix-Access") || "";
+  return timingSafeEqual(supplied, accessSecret);
 }
 
 async function readJson(request) {
@@ -123,6 +120,293 @@ async function ensureChatForContact(env, contactId) {
     .bind(contactId)
     .run();
   return created?.meta?.last_row_id;
+}
+
+const AGENT_DEPARTMENTS = [
+  { id: "ventas", name: "Ventas", captainTask: "Detectar oportunidades y preparar borradores de cierre.", leaders: ["Prospección", "Cierres"], workerTask: "Revisar mensajes recientes y preparar borradores para aprobación." },
+  { id: "dinero", name: "Dinero", captainTask: "Consolidar ingresos y cuentas por cobrar.", leaders: ["Ingresos", "Cobros"], workerTask: "Mantener registros financieros; no contactar ni cobrar sin aprobación." },
+  { id: "recordatorios", name: "Recordatorios", captainTask: "Vigilar pendientes y preparar avisos con un día de anticipación.", leaders: ["Agenda", "Avisos previos"], workerTask: "Detectar recordatorios para mañana; nunca generar aviso el mismo día." },
+  { id: "contactos", name: "Contactos", captainTask: "Mantener la agenda y destacar contactos relevantes.", leaders: ["Calidad de datos", "Relaciones"], workerTask: "Revisar datos y actividad reciente sin borrar ni modificar contactos." },
+  { id: "chats", name: "Chats", captainTask: "Resumir conversaciones y detectar mensajes por responder.", leaders: ["Bandeja de entrada", "Seguimiento"], workerTask: "Revisar conversaciones y proponer respuestas para aprobación." },
+  { id: "seguridad", name: "Seguridad", captainTask: "Vigilar controles de acceso y aprobación humana.", leaders: ["Accesos", "Políticas"], workerTask: "Comprobar el flujo de permisos; no ejecutar envíos externos." },
+  { id: "sistema", name: "Sistema", captainTask: "Vigilar disponibilidad del Worker y D1.", leaders: ["Worker", "Base de datos"], workerTask: "Revisar integridad y disponibilidad de los componentes." },
+  { id: "reportes", name: "Reportes", captainTask: "Preparar resúmenes para las 07:00 y 21:00 de Managua.", leaders: ["Resumen matutino", "Resumen nocturno"], workerTask: "Preparar únicamente el resumen de su turno y archivarlo en D1." },
+  { id: "ideas", name: "Ideas", captainTask: "Preparar una idea de negocio diaria, sin ejecutarla.", leaders: ["Investigación", "Oportunidades"], workerTask: "Preparar una idea concreta y dejarla pendiente de aprobación." },
+  { id: "limpieza", name: "Limpieza", captainTask: "Detectar duplicados y problemas de calidad sin borrar datos.", leaders: ["Duplicados", "Normalización"], workerTask: "Reportar posibles duplicados; no editar ni borrar registros." },
+  { id: "control", name: "Control", captainTask: "Vigilar que los 110 roles sigan activos y respeten permisos.", leaders: ["Actividad", "Aprobaciones"], workerTask: "Revisar estado y cola; pausar solo por orden del Dueño." },
+];
+
+let agentSetupPromise = null;
+
+async function ensureAgentTables(env) {
+  if (!agentSetupPromise) {
+    agentSetupPromise = (async () => {
+      await env.DB.batch([
+        env.DB.prepare(`CREATE TABLE IF NOT EXISTS agents (
+          id TEXT PRIMARY KEY, nombre TEXT NOT NULL, area TEXT NOT NULL,
+          jefe_directo_id TEXT REFERENCES agents(id) ON DELETE SET NULL,
+          rango TEXT NOT NULL CHECK (rango IN ('capitan','lider','trabajador')),
+          tarea TEXT NOT NULL, valor_generado REAL NOT NULL DEFAULT 0,
+          estado TEXT NOT NULL DEFAULT 'active' CHECK (estado IN ('active','paused')),
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )`),
+        env.DB.prepare(`CREATE TABLE IF NOT EXISTS agent_proposals (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          agent_id TEXT REFERENCES agents(id) ON DELETE SET NULL,
+          contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
+          tipo TEXT NOT NULL, titulo TEXT NOT NULL, contenido TEXT NOT NULL DEFAULT '',
+          source_key TEXT UNIQUE,
+          estado TEXT NOT NULL DEFAULT 'pending' CHECK (estado IN ('pending','approved','rejected')),
+          created_at TEXT NOT NULL DEFAULT (datetime('now')), approved_at TEXT DEFAULT ''
+        )`),
+        env.DB.prepare(`CREATE TABLE IF NOT EXISTS agent_finances (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          agent_id TEXT REFERENCES agents(id) ON DELETE SET NULL,
+          contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
+          kind TEXT NOT NULL CHECK (kind IN ('income','receivable')),
+          amount REAL NOT NULL CHECK (amount > 0),
+          currency TEXT NOT NULL DEFAULT 'NIO', description TEXT NOT NULL,
+          due_at TEXT DEFAULT '', paid INTEGER NOT NULL DEFAULT 0 CHECK (paid IN (0,1)),
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )`),
+        env.DB.prepare(`CREATE TABLE IF NOT EXISTS agent_notifications (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          reminder_id INTEGER NOT NULL REFERENCES reminders(id) ON DELETE CASCADE,
+          notify_on TEXT NOT NULL, title TEXT NOT NULL, due_at TEXT DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE (reminder_id, notify_on)
+        )`),
+        env.DB.prepare(`CREATE TABLE IF NOT EXISTS agent_reports (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          report_date TEXT NOT NULL, slot TEXT NOT NULL CHECK (slot IN ('manana','noche')),
+          summary TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE (report_date, slot)
+        )`),
+        env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_agents_boss ON agents(jefe_directo_id)"),
+        env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_agents_status_rank ON agents(estado, rango)"),
+        env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_agent_proposals_state ON agent_proposals(estado, created_at DESC)"),
+        env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_agent_finances_kind_date ON agent_finances(kind, created_at DESC, paid)"),
+      ]);
+
+      const seed = [];
+      for (const dept of AGENT_DEPARTMENTS) {
+        const captainId = `cap-${dept.id}`;
+        seed.push({ id: captainId, name: `Capitán ${dept.name}`, area: dept.name, boss: null, rank: "capitan", task: dept.captainTask });
+        for (let leaderIndex = 0; leaderIndex < 2; leaderIndex += 1) {
+          const leaderId = `lead-${dept.id}-${leaderIndex + 1}`;
+          seed.push({ id: leaderId, name: `${dept.leaders[leaderIndex]} · ${dept.name}`, area: dept.name, boss: captainId, rank: "lider", task: `Supervisar ${dept.leaders[leaderIndex].toLowerCase()} y reportar al Capitán ${dept.name}.` });
+          const workersUnderLeader = leaderIndex === 0 ? 4 : 3;
+          for (let workerIndex = 1; workerIndex <= workersUnderLeader; workerIndex += 1) {
+            const workerNum = (leaderIndex === 0 ? 0 : 4) + workerIndex;
+            seed.push({
+              id: `worker-${dept.id}-${String(workerNum).padStart(2, "0")}`,
+              name: `Trabajador ${workerNum} · ${dept.name}`,
+              area: dept.name,
+              boss: leaderId,
+              rank: "trabajador",
+              task: dept.workerTask,
+            });
+          }
+        }
+      }
+      if (seed.length !== 110) throw new Error(`Jerarquía inválida: se esperaban 110 roles y se generaron ${seed.length}.`);
+      const seedStatements = seed.map((agent) => env.DB.prepare(
+        `INSERT OR IGNORE INTO agents (id, nombre, area, jefe_directo_id, rango, tarea)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      ).bind(agent.id, agent.name, agent.area, agent.boss, agent.rank, agent.task));
+      for (let offset = 0; offset < seedStatements.length; offset += 50) {
+        await env.DB.batch(seedStatements.slice(offset, offset + 50));
+      }
+    })().catch((error) => {
+      agentSetupPromise = null;
+      throw error;
+    });
+  }
+  await agentSetupPromise;
+}
+
+async function agentChainIsActive(env, workerId) {
+  const row = await env.DB.prepare(`SELECT 1 AS active
+    FROM agents worker
+    JOIN agents leader ON leader.id=worker.jefe_directo_id
+    JOIN agents captain ON captain.id=leader.jefe_directo_id
+    WHERE worker.id=? AND worker.estado='active'
+      AND leader.estado='active' AND captain.estado='active'`)
+    .bind(workerId).first();
+  return Boolean(row?.active);
+}
+
+async function getAgentDashboard(env) {
+  await ensureAgentTables(env);
+  const [
+    agentsResult, earnedResult, owedResult, owedEntriesResult, pendingResult,
+    tomorrowResult, contactsResult, chatsResult, messagesResult, proposalsResult,
+    reportsResult, notificationsResult, ideaResult, duplicateResult, topContactsResult,
+  ] = await Promise.all([
+    env.DB.prepare("SELECT id, nombre, area, jefe_directo_id, rango, tarea, valor_generado, estado FROM agents ORDER BY area, CASE rango WHEN 'capitan' THEN 0 WHEN 'lider' THEN 1 ELSE 2 END, id").all(),
+    env.DB.prepare("SELECT currency, COALESCE(SUM(amount),0) AS total FROM agent_finances WHERE kind='income' AND date(created_at,'-6 hours')=date('now','-6 hours') GROUP BY currency").all(),
+    env.DB.prepare("SELECT currency, COALESCE(SUM(amount),0) AS total FROM agent_finances WHERE kind='receivable' AND paid=0 GROUP BY currency").all(),
+    env.DB.prepare(`SELECT f.id, f.amount, f.currency, f.description, f.due_at, c.name AS contact_name
+      FROM agent_finances f LEFT JOIN contacts c ON c.id=f.contact_id
+      WHERE f.kind='receivable' AND f.paid=0 ORDER BY f.created_at DESC LIMIT 40`).all(),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM reminders WHERE done=0").first(),
+    env.DB.prepare("SELECT id, title, due_at FROM reminders WHERE done=0 AND date(due_at)=date('now','-6 hours','+1 day') ORDER BY due_at LIMIT 30").all(),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM contacts").first(),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM chats").first(),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM messages").first(),
+    env.DB.prepare(`SELECT p.id, p.agent_id, p.contact_id, p.tipo, p.titulo, p.contenido, p.created_at, c.name AS contact_name
+      FROM agent_proposals p LEFT JOIN contacts c ON c.id=p.contact_id
+      WHERE p.estado='pending' ORDER BY p.created_at DESC LIMIT 100`).all(),
+    env.DB.prepare("SELECT report_date, slot, summary, created_at FROM agent_reports ORDER BY report_date DESC, CASE slot WHEN 'noche' THEN 1 ELSE 0 END DESC LIMIT 2").all(),
+    env.DB.prepare("SELECT id, reminder_id, notify_on, title, due_at FROM agent_notifications WHERE notify_on=date('now','-6 hours') ORDER BY due_at").all(),
+    env.DB.prepare("SELECT titulo, contenido FROM agent_proposals WHERE tipo='idea' AND date(created_at,'-6 hours')=date('now','-6 hours') ORDER BY id DESC LIMIT 1").first(),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM (SELECT lower(trim(name)) FROM contacts GROUP BY lower(trim(name)) HAVING COUNT(*) > 1)").first(),
+    env.DB.prepare(`SELECT c.id, c.name, c.phone, COUNT(m.id) AS incoming_count, MAX(m.created_at) AS last_inbound
+      FROM contacts c LEFT JOIN chats ch ON ch.contact_id=c.id
+      LEFT JOIN messages m ON m.chat_id=ch.id AND m.direction='in'
+      GROUP BY c.id ORDER BY incoming_count DESC, last_inbound DESC LIMIT 3`).all(),
+  ]);
+  const agents = agentsResult?.results || [];
+  const byId = new Map(agents.map((agent) => [agent.id, { ...agent, leaders: [], workers: [] }]));
+  const roots = [];
+  for (const agent of agents) {
+    const node = byId.get(agent.id);
+    if (agent.rango === "capitan") {
+      node.operativo = agent.estado === "active";
+      roots.push(node);
+    }
+    else {
+      const parent = byId.get(agent.jefe_directo_id);
+      if (!parent) throw new Error(`Jefe directo inexistente para ${agent.id}.`);
+      node.operativo = agent.estado === "active" && parent.operativo;
+      if (agent.rango === "lider") parent.leaders.push(node);
+      else parent.workers.push(node);
+    }
+  }
+  const moneyMap = (rows) => Object.fromEntries((rows?.results || []).map((row) => [row.currency, Number(row.total) || 0]));
+  const earnedToday = moneyMap(earnedResult);
+  const owed = moneyMap(owedResult);
+  const activeCount = agents.filter((agent) => byId.get(agent.id).operativo).length;
+  const pendingReminders = Number(pendingResult?.n) || 0;
+  const proposals = proposalsResult?.results || [];
+  const salesProposals = proposals.filter((proposal) => proposal.tipo === "venta").length;
+  const reminderTomorrow = tomorrowResult?.results || [];
+  const idea = ideaResult?.titulo ? `${ideaResult.titulo}: ${ideaResult.contenido}` : "Idea diaria pendiente de preparar.";
+  const nzd = (value) => Number(value || 0).toLocaleString("es-NI", { maximumFractionDigits: 2 });
+  const ceoBrief = [
+    `Ventas: ${salesProposals} borradores de cierre esperan tu aprobación.`,
+    `Dinero: hoy ingresó C$${nzd(earnedToday.NIO)}; te deben C$${nzd(owed.NIO)}.`,
+    `Prioridad: ${pendingReminders} recordatorios pendientes; ${reminderTomorrow.length} vencen mañana.`
+  ];
+  const captains = roots.map((captain) => {
+    const team = [captain, ...captain.leaders, ...captain.leaders.flatMap((leader) => leader.workers)];
+    const active = team.filter((agent) => byId.get(agent.id).operativo).length;
+    let report;
+    switch (captain.area) {
+      case "Ventas": report = `${proposals.filter((proposal) => proposal.tipo === "venta").length} borradores por aprobar.`; break;
+      case "Dinero": report = `Hoy C$${nzd(earnedToday.NIO)} · por cobrar C$${nzd(owed.NIO)}.`; break;
+      case "Recordatorios": report = `${pendingReminders} pendientes · ${reminderTomorrow.length} para mañana.`; break;
+      case "Contactos": {
+        const activeNames = (topContactsResult?.results || []).filter((contact) => Number(contact.incoming_count) > 0).map((contact) => contact.name).join(", ");
+        report = `${Number(contactsResult?.n) || 0} contactos · activos por mensajes: ${activeNames || "sin actividad entrante"} · ${Number(duplicateResult?.n) || 0} posibles duplicados para revisar.`;
+        break;
+      }
+      case "Chats": report = `${Number(chatsResult?.n) || 0} chats · ${Number(messagesResult?.n) || 0} mensajes registrados.`; break;
+      case "Seguridad": report = "Ninguna acción externa se ejecuta sin aprobación explícita."; break;
+      case "Sistema": report = `${active}/${team.length} roles activos en su equipo.`; break;
+      case "Reportes": report = `${(reportsResult?.results || []).length} resúmenes recientes archivados.`; break;
+      case "Ideas": report = idea; break;
+      case "Limpieza": report = `${Number(duplicateResult?.n) || 0} grupos de nombres repetidos; requiere revisión manual.`; break;
+      default: report = `${agents.length} roles · ${proposals.length} propuestas pendientes de aprobación.`;
+    }
+    return { id: captain.id, nombre: captain.nombre, area: captain.area, reporte: report, activos: active, total: team.length };
+  });
+  return {
+    ok: true,
+    ceo: "JARVIS CEO",
+    resumen: ceoBrief,
+    capitanes: captains,
+    jerarquia: roots,
+    agentes_total: agents.length,
+    agentes_activos: activeCount,
+    agentes_pausados: agents.length - activeCount,
+    valor_generado: agents.reduce((sum, agent) => sum + (Number(agent.valor_generado) || 0), 0),
+    ingresos_hoy: earnedToday,
+    por_cobrar: owed,
+    cuentas_por_cobrar: owedEntriesResult?.results || [],
+    recordatorios_pendientes: pendingReminders,
+    recordatorios_manana: reminderTomorrow,
+    avisos_manana: notificationsResult?.results || [],
+    propuestas: proposals,
+    reportes: reportsResult?.results || [],
+    idea_hoy: idea,
+    actividad: { contactos: Number(contactsResult?.n) || 0, chats: Number(chatsResult?.n) || 0, mensajes: Number(messagesResult?.n) || 0 },
+  };
+}
+
+async function createHotLeadProposals(env) {
+  if (!(await agentChainIsActive(env, "worker-ventas-01"))) return;
+  const inbound = await env.DB.prepare(`SELECT m.id, m.body, c.id AS contact_id, c.name
+    FROM messages m JOIN chats ch ON ch.id=m.chat_id JOIN contacts c ON c.id=ch.contact_id
+    WHERE m.direction='in' AND m.created_at >= datetime('now','-24 hours')
+    ORDER BY m.id DESC LIMIT 100`).all();
+  for (const message of inbound?.results || []) {
+    const normalized = String(message.body || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    if (!/(precio|cotiz|interes|compr|disponib|quiero|costo|pago|reserv)/.test(normalized)) continue;
+    const firstName = String(message.name || "cliente").trim().split(/\s+/)[0];
+    const draft = `Hola ${firstName}, gracias por tu interés. Puedo ayudarte a avanzar con esto. ¿Te parece si coordinamos los detalles y el siguiente paso?`;
+    await env.DB.prepare(`INSERT OR IGNORE INTO agent_proposals
+      (agent_id, contact_id, tipo, titulo, contenido, source_key)
+      VALUES ('worker-ventas-01', ?, 'venta', ?, ?, ?)`)
+      .bind(message.contact_id, `Revisar oportunidad con ${message.name}`, draft, `sales-message-${message.id}`).run();
+  }
+}
+
+async function queueTomorrowReminders(env) {
+  if (!(await agentChainIsActive(env, "worker-recordatorios-01"))) return;
+  await env.DB.prepare(`INSERT OR IGNORE INTO agent_notifications (reminder_id, notify_on, title, due_at)
+    SELECT id, date('now','-6 hours'), title, due_at FROM reminders
+    WHERE done=0 AND date(due_at)=date('now','-6 hours','+1 day')`).run();
+}
+
+async function createDailyIdea(env) {
+  if (!(await agentChainIsActive(env, "worker-ideas-01"))) return;
+  const ideas = [
+    ["Paquete de mantenimiento", "Ofrece mantenimiento mensual preventivo a clientes actuales con precio fijo y alcance claro."],
+    ["Recuperación de clientes", "Contacta clientes inactivos con una revisión gratuita y una oferta de continuidad aprobada por ti."],
+    ["Servicio express", "Prueba un servicio de respuesta prioritaria con tarifa adicional y cupos limitados."],
+    ["Referidos", "Ofrece un beneficio por referido confirmado, con reglas y presupuesto definidos antes de lanzarlo."],
+    ["Producto digital", "Convierte una consulta repetida de clientes en una guía breve de pago y valida interés primero."]
+  ];
+  const localDate = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const dayNumber = Math.floor(new Date(`${localDate}T00:00:00Z`).getTime() / 86400000);
+  const [title, content] = ideas[((dayNumber % ideas.length) + ideas.length) % ideas.length];
+  await env.DB.prepare(`INSERT OR IGNORE INTO agent_proposals
+    (agent_id, tipo, titulo, contenido, source_key)
+    VALUES ('worker-ideas-01', 'idea', ?, ?, ?)`)
+    .bind(title, content, `idea-${localDate}`).run();
+}
+
+async function storeScheduledReport(env, slot) {
+  if (!(await agentChainIsActive(env, "worker-reportes-01"))) return;
+  const snapshot = await getAgentDashboard(env);
+  const summary = JSON.stringify({ resumen: snapshot.resumen, capitanes: snapshot.capitanes.map(({ area, reporte }) => ({ area, reporte })) });
+  const localDate = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  await env.DB.prepare(`INSERT OR IGNORE INTO agent_reports (report_date, slot, summary)
+    VALUES (?, ?, ?)`).bind(localDate, slot, summary).run();
+}
+
+async function runAgentSchedule(env, cron) {
+  await ensureAgentTables(env);
+  await queueTomorrowReminders(env);
+  await createHotLeadProposals(env);
+  if (cron === "0 13 * * *") {
+    await createDailyIdea(env);
+    await storeScheduledReport(env, "manana");
+  } else if (cron === "0 3 * * *") {
+    await storeScheduledReport(env, "noche");
+  }
 }
 
 // ---------- JARVIS Assistant Engine (3 funciones: Recordar, Sugerir respuesta, Agendar cliente) ----------
@@ -339,14 +623,14 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
 
-    // 2) Webhook WhatsApp (Verify Token: JARVIX-2026 — listo para el FINAL)
+    // 2) Webhook; la verificación se configura como secreto remoto.
     if (path === "/webhook") {
       if (method === "GET") {
         const mode = url.searchParams.get("hub.mode");
         const token = url.searchParams.get("hub.verify_token");
         const challenge = url.searchParams.get("hub.challenge") || "";
-        const expected = env.WEBHOOK_VERIFY_TOKEN || DEFAULT_VERIFY_TOKEN;
-        if (mode === "subscribe" && token === expected) {
+        const expected = String(env.WEBHOOK_VERIFY_TOKEN || "").trim();
+        if (mode === "subscribe" && expected && token === expected) {
           return new Response(challenge, { status: 200, headers: { "Content-Type": "text/plain;charset=UTF-8" } });
         }
         return new Response("Forbidden", { status: 403 });
@@ -379,6 +663,8 @@ export default {
               }
             }
           }
+          await ensureAgentTables(env);
+          await createHotLeadProposals(env);
         } catch {
           // Always return 200 to webhook provider
         }
@@ -537,6 +823,10 @@ export default {
           ).bind(chatId, direction, text).run();
           await env.DB.prepare("UPDATE chats SET updated_at = datetime('now') WHERE id = ?").bind(chatId).run();
           await saveMemory(env, `Msg (${direction === "out" ? "enviado" : "recibido"}) ${contact.name}: ${text}`, "mensaje", contactId);
+          if (direction === "in") {
+            await ensureAgentTables(env);
+            await createHotLeadProposals(env);
+          }
           const message = await env.DB.prepare("SELECT * FROM messages WHERE id = ?").bind(ins?.meta?.last_row_id).first();
           return json({ ok: true, message, chat_id: chatId }, 201, request);
         }
@@ -627,6 +917,108 @@ export default {
           return json({ ok: true, deleted: 0, enabled: false }, 200, request);
         }
 
+        // ---- AGENT SYSTEM ----
+        if (path === "/api/agents/jerarquia" && method === "GET") {
+          return json(await getAgentDashboard(env), 200, request);
+        }
+
+        if (path === "/api/agents/aprobar-todo" && method === "POST") {
+          await ensureAgentTables(env);
+          const result = await env.DB.prepare(
+            "UPDATE agent_proposals SET estado='approved', approved_at=datetime('now') WHERE estado='pending'"
+          ).run();
+          return json({
+            ok: true,
+            aprobadas: result?.meta?.changes || 0,
+            envio_externo: false,
+            message: "Aprobaciones registradas. Ningún mensaje se envió desde este endpoint."
+          }, 200, request);
+        }
+
+        const proposalDecisionMatch = path.match(/^\/api\/agents\/propuestas\/(\d+)\/(aprobar|rechazar)$/);
+        if (proposalDecisionMatch && method === "POST") {
+          await ensureAgentTables(env);
+          const id = Number(proposalDecisionMatch[1]);
+          const state = proposalDecisionMatch[2] === "aprobar" ? "approved" : "rejected";
+          const result = await env.DB.prepare(`UPDATE agent_proposals SET estado=?, approved_at=?
+            WHERE id=? AND estado='pending'`)
+            .bind(state, state === "approved" ? new Date().toISOString().replace("T", " ").slice(0, 19) : "", id).run();
+          if (!(result?.meta?.changes || 0)) {
+            const existing = await env.DB.prepare("SELECT id, estado FROM agent_proposals WHERE id=?").bind(id).first();
+            if (!existing) return json({ error: "Propuesta no encontrada." }, 404, request);
+            return json({ ok: true, estado: existing.estado }, 200, request);
+          }
+          return json({ ok: true, id, estado: state, envio_externo: false }, 200, request);
+        }
+
+        if (path === "/api/agents/finanzas" && method === "GET") {
+          await ensureAgentTables(env);
+          const list = await env.DB.prepare(`SELECT f.id, f.agent_id, f.contact_id, f.kind, f.amount, f.currency,
+              f.description, f.due_at, f.paid, f.created_at, c.name AS contact_name
+            FROM agent_finances f LEFT JOIN contacts c ON c.id=f.contact_id
+            ORDER BY f.created_at DESC LIMIT 100`).all();
+          return json({ ok: true, entries: list?.results || [] }, 200, request);
+        }
+
+        if (path === "/api/agents/finanzas" && method === "POST") {
+          await ensureAgentTables(env);
+          const body = await readJson(request);
+          const kind = body.kind === "receivable" ? "receivable" : body.kind === "income" ? "income" : "";
+          const amount = Number(body.amount);
+          const currency = ["NIO", "USD"].includes(String(body.currency || "")) ? String(body.currency) : "NIO";
+          const description = String(body.description || "").trim().slice(0, 180);
+          const contactId = Number(body.contact_id) || null;
+          const agentId = String(body.agent_id || "").trim() || null;
+          const dueAt = String(body.due_at || "").trim().slice(0, 32);
+          if (!kind || !Number.isFinite(amount) || amount <= 0 || !description) {
+            return badRequest("Tipo, monto positivo y descripción son obligatorios.", request);
+          }
+          if (kind === "receivable" && !contactId) {
+            return badRequest("Selecciona el contacto que debe el pago.", request);
+          }
+          if (contactId && !(await env.DB.prepare("SELECT id FROM contacts WHERE id=?").bind(contactId).first())) {
+            return badRequest("El contacto indicado no existe.", request);
+          }
+          if (agentId && !(await env.DB.prepare("SELECT id FROM agents WHERE id=? AND estado='active'").bind(agentId).first())) {
+            return badRequest("El agente indicado no existe o está pausado.", request);
+          }
+          const inserted = await env.DB.prepare(`INSERT INTO agent_finances
+            (agent_id, contact_id, kind, amount, currency, description, due_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)`)
+            .bind(agentId, contactId, kind, amount, currency, description, dueAt).run();
+          if (kind === "income" && agentId) {
+            await env.DB.prepare("UPDATE agents SET valor_generado=valor_generado+?, updated_at=datetime('now') WHERE id=?")
+              .bind(amount, agentId).run();
+          }
+          const entry = await env.DB.prepare("SELECT * FROM agent_finances WHERE id=?")
+            .bind(inserted?.meta?.last_row_id).first();
+          return json({ ok: true, entry }, 201, request);
+        }
+
+        const financePaidMatch = path.match(/^\/api\/agents\/finanzas\/(\d+)\/pagar$/);
+        if (financePaidMatch && method === "POST") {
+          await ensureAgentTables(env);
+          const id = Number(financePaidMatch[1]);
+          const result = await env.DB.prepare("UPDATE agent_finances SET paid=1 WHERE id=? AND kind='receivable' AND paid=0")
+            .bind(id).run();
+          if (!(result?.meta?.changes || 0)) {
+            const existing = await env.DB.prepare("SELECT id, kind, paid FROM agent_finances WHERE id=?").bind(id).first();
+            if (!existing) return json({ error: "Cuenta por cobrar no encontrada." }, 404, request);
+            return json({ ok: true, already_paid: Boolean(existing.paid) }, 200, request);
+          }
+          return json({ ok: true, paid_id: id }, 200, request);
+        }
+
+        const pauseAgentMatch = path.match(/^\/api\/agents\/([^/]+)\/pausar$/);
+        if (pauseAgentMatch && method === "POST") {
+          await ensureAgentTables(env);
+          const id = decodeURIComponent(pauseAgentMatch[1]);
+          const existing = await env.DB.prepare("SELECT id, nombre, estado FROM agents WHERE id=?").bind(id).first();
+          if (!existing) return json({ error: "Agente no encontrado." }, 404, request);
+          await env.DB.prepare("UPDATE agents SET estado='paused', updated_at=datetime('now') WHERE id=?").bind(id).run();
+          return json({ ok: true, agent: { ...existing, estado: "paused" } }, 200, request);
+        }
+
         // ---- MASTER STATS (Panel Maestro oculto del dueño) ----
         if (path === "/api/master/stats" && method === "GET") {
           await pruneExpiredMemories(env);
@@ -666,5 +1058,9 @@ export default {
     }
 
     return json({ error: "Ruta no encontrada." }, 404, request);
+  },
+
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runAgentSchedule(env, controller.cron));
   },
 };

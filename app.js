@@ -15,7 +15,7 @@
       ...options,
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${key}`,
+        "X-Jarvix-Access": key,
         ...(options.headers || {})
       }
     });
@@ -1685,6 +1685,296 @@
     else if (e.key === "Escape") closePinGate();
   });
 
+  function formatAgentMoney(values) {
+    const entries = Object.entries(values || {}).filter(([, amount]) => Number(amount) > 0);
+    if (!entries.length) return "C$0";
+    return entries.map(([currency, amount]) => `${currency === "USD" ? "US$" : "C$"}${Number(amount).toLocaleString("es-NI", { maximumFractionDigits: 2 })}`).join(" · ");
+  }
+
+  function agentListRow(title, detail, action = null) {
+    const row = document.createElement("article");
+    row.className = "pm-agent-row";
+    const copy = document.createElement("div");
+    copy.className = "pm-agent-copy";
+    const heading = document.createElement("strong");
+    heading.textContent = title;
+    const text = document.createElement("small");
+    text.textContent = detail;
+    copy.append(heading, text);
+    row.append(copy);
+    if (action) row.append(action);
+    return row;
+  }
+
+  function agentPauseButton(agent) {
+    const button = document.createElement("button");
+    button.type = "button";
+    const paused = agent.estado === "paused";
+    const blockedByBoss = !paused && !agent.operativo;
+    button.className = paused || blockedByBoss ? "pm-agent-state is-paused" : "pm-agent-state";
+    button.textContent = paused ? "PAUSADO" : blockedByBoss ? "DETENIDO" : "PAUSAR";
+    button.disabled = paused || blockedByBoss;
+    if (!paused && !blockedByBoss) {
+      button.addEventListener("click", () => askPmConfirm(
+        "Pausar agente",
+        `¿Pausar ${agent.nombre}? No se ejecutarán nuevas tareas de este rol.`,
+        async () => {
+          try {
+            await apiRequest(`/api/agents/${encodeURIComponent(agent.id)}/pausar`, { method: "POST", body: "{}" });
+            await refreshAgentPanel();
+            toast(`${agent.nombre} pausado`);
+          } catch (error) {
+            setAgentPanelStatus(error.message, true);
+          }
+        }
+      ));
+    }
+    return button;
+  }
+
+  function renderAgentTree(departments) {
+    const host = $("pm-agent-hierarchy");
+    if (!host) return;
+    host.replaceChildren();
+    departments.forEach((captain) => {
+      const dept = document.createElement("details");
+      dept.className = "pm-agent-department";
+      const summary = document.createElement("summary");
+      const title = document.createElement("strong");
+      title.textContent = `${captain.area} · ${captain.nombre}`;
+      const meta = document.createElement("span");
+      const team = [captain, ...(captain.leaders || []), ...(captain.leaders || []).flatMap((leader) => leader.workers || [])];
+      meta.textContent = `${team.filter((agent) => agent.operativo).length}/${team.length} activos`;
+      summary.append(title, meta);
+      dept.append(summary);
+      dept.append(agentListRow(captain.rango, captain.tarea, agentPauseButton(captain)));
+      (captain.leaders || []).forEach((leader) => {
+        const group = document.createElement("details");
+        group.className = "pm-agent-leader";
+        const leaderSummary = document.createElement("summary");
+        const leaderName = document.createElement("strong");
+        leaderName.textContent = leader.nombre;
+        const leaderMeta = document.createElement("span");
+        leaderMeta.textContent = `${(leader.workers || []).length} trabajadores`;
+        leaderSummary.append(leaderName, leaderMeta);
+        group.append(leaderSummary, agentListRow(leader.rango, leader.tarea, agentPauseButton(leader)));
+        (leader.workers || []).forEach((worker) => {
+          group.append(agentListRow(worker.nombre, `${worker.tarea} · valor ${formatAgentMoney({ NIO: worker.valor_generado })}`, agentPauseButton(worker)));
+        });
+        dept.append(group);
+      });
+      host.append(dept);
+    });
+  }
+
+  function setAgentPanelStatus(message, isError = false) {
+    const el = $("pm-agent-status");
+    if (!el) return;
+    el.textContent = message;
+    el.classList.toggle("is-error", isError);
+  }
+
+  async function populateAgentFinanceContacts(agentData) {
+    await loadRemoteContacts();
+    const contactSelect = $("pm-finance-contact");
+    if (contactSelect) {
+      const chosen = contactSelect.value;
+      contactSelect.replaceChildren(new Option("Contacto (necesario para deuda)", ""));
+      remoteContacts.forEach((contact) => contactSelect.add(new Option(`${contact.name} · ${contact.phone}`, String(contact.id))));
+      if ([...contactSelect.options].some((option) => option.value === chosen)) contactSelect.value = chosen;
+    }
+    const agentSelect = $("pm-finance-agent");
+    if (agentSelect) {
+      const chosen = agentSelect.value;
+      const workers = (agentData.jerarquia || []).flatMap((captain) => (captain.leaders || []).flatMap((leader) => leader.workers || []));
+      agentSelect.replaceChildren(new Option("Atribución de ingreso (opcional)", ""));
+      workers.forEach((worker) => agentSelect.add(new Option(`${worker.nombre} · ${worker.area}`, worker.id)));
+      if ([...agentSelect.options].some((option) => option.value === chosen)) agentSelect.value = chosen;
+    }
+  }
+
+  function renderAgentProposals(proposals) {
+    const host = $("pm-agent-proposals");
+    if (!host) return;
+    host.replaceChildren();
+    if (!proposals.length) {
+      host.append(agentListRow("Nada pendiente", "No hay borradores ni ideas esperando aprobación."));
+      return;
+    }
+    proposals.forEach((proposal) => {
+      const detail = [proposal.tipo.toUpperCase(), proposal.contact_name, proposal.contenido].filter(Boolean).join(" · ");
+      const actions = document.createElement("div");
+      actions.className = "pm-agent-decision";
+      ["aprobar", "rechazar"].forEach((decision) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = decision === "aprobar" ? "pm-agent-state" : "pm-agent-state is-paused";
+        button.textContent = decision === "aprobar" ? "SÍ" : "NO";
+        button.addEventListener("click", () => askPmConfirm(
+          decision === "aprobar" ? "Aprobar propuesta" : "Rechazar propuesta",
+          `${decision === "aprobar" ? "Aprobar" : "Rechazar"}: ${proposal.titulo}. La decisión no envía mensajes externos.`,
+          async () => {
+            try {
+              await apiRequest(`/api/agents/propuestas/${proposal.id}/${decision}`, { method: "POST", body: "{}" });
+              await refreshAgentPanel();
+            } catch (error) { setAgentPanelStatus(error.message, true); }
+          }
+        ));
+        actions.append(button);
+      });
+      host.append(agentListRow(proposal.titulo, detail, actions));
+    });
+  }
+
+  function renderAgentReports(reports) {
+    const host = $("pm-agent-reports");
+    if (!host) return;
+    host.replaceChildren();
+    if (!reports.length) {
+      host.append(agentListRow("Sin resúmenes programados", "Los reportes aparecerán aquí cuando se ejecute la programación diaria del Worker."));
+      return;
+    }
+    reports.forEach((report) => {
+      let detail = report.summary;
+      try {
+        const parsed = JSON.parse(report.summary);
+        detail = (parsed.resumen || []).join(" · ");
+      } catch {}
+      host.append(agentListRow(`${report.slot === "manana" ? "07:00" : "21:00"} · ${report.report_date}`, detail));
+    });
+  }
+
+  async function refreshAgentPanel() {
+    setAgentPanelStatus("Sincronizando los 110 roles con D1…");
+    try {
+      const data = await apiRequest("/api/agents/jerarquia");
+      const brief = $("pm-ceo-brief");
+      if (brief) {
+        brief.replaceChildren();
+        (data.resumen || []).slice(0, 3).forEach((item) => {
+          const li = document.createElement("li");
+          li.textContent = item;
+          brief.append(li);
+        });
+      }
+      if ($("pm-stat-total")) $("pm-stat-total").textContent = formatAgentMoney(data.ingresos_hoy);
+      if ($("pm-stat-pro")) $("pm-stat-pro").textContent = formatAgentMoney(data.por_cobrar);
+      if ($("pm-stat-free")) $("pm-stat-free").textContent = String((data.recordatorios_pendientes || 0) + (data.propuestas || []).length);
+      if ($("pm-stat-blocked")) $("pm-stat-blocked").textContent = String(data.agentes_activos || 0);
+      if ($("pm-proposal-count")) $("pm-proposal-count").textContent = String((data.propuestas || []).length);
+      if ($("pm-summary-mem")) $("pm-summary-mem").textContent = `${data.agentes_total} roles · ${data.agentes_pausados} pausados`;
+      if ($("pm-summary-on")) $("pm-summary-on").textContent = `${(data.propuestas || []).length} aprobaciones pendientes`;
+      if ($("pm-globe-pill")) $("pm-globe-pill").textContent = `${data.agentes_activos}/${data.agentes_total} agentes activos`;
+      if ($("pm-bar-total")) $("pm-bar-total").style.width = data.agentes_total ? "100%" : "0%";
+      if ($("pm-bar-pro")) $("pm-bar-pro").style.width = `${data.agentes_total ? Math.round((data.agentes_pausados / data.agentes_total) * 100) : 0}%`;
+      if ($("pm-bar-free")) $("pm-bar-free").style.width = `${Math.min(100, (data.recordatorios_pendientes || 0) * 8)}%`;
+      if ($("pm-bar-blocked")) $("pm-bar-blocked").style.width = `${data.agentes_total ? Math.round((data.agentes_activos / data.agentes_total) * 100) : 0}%`;
+      window.jarvisMasterFX?.updateTelemetry?.({
+        total: data.agentes_total,
+        pro: data.propuestas?.length || 0,
+        free: data.recordatorios_pendientes || 0,
+        blocked: data.agentes_pausados || 0,
+        activeJarvis: data.agentes_activos || 0,
+        avgEnergy: data.agentes_total ? Math.round((data.agentes_activos / data.agentes_total) * 100) : 0,
+        totalMemItems: data.actividad?.mensajes || 0,
+        totalMemKB: data.valor_generado || 0,
+        healthPct: data.agentes_total ? Math.round((data.agentes_activos / data.agentes_total) * 100) : 0,
+        memPct: Math.min(98, Math.max(12, data.propuestas?.length || 12)),
+        energyPct: data.agentes_total ? Math.round((data.agentes_activos / data.agentes_total) * 100) : 0
+      });
+      renderAgentProposals(data.propuestas || []);
+      renderAgentTree(data.jerarquia || []);
+      renderAgentReports(data.reportes || []);
+      const captains = $("pm-captain-reports");
+      if (captains) {
+        captains.replaceChildren();
+        (data.capitanes || []).forEach((captain) => captains.append(agentListRow(`${captain.area} · ${captain.nombre}`, captain.reporte)));
+      }
+      const reminders = $("pm-agent-reminders");
+      if (reminders) {
+        reminders.replaceChildren();
+        if (!(data.recordatorios_manana || []).length) reminders.append(agentListRow("Nada vence mañana", "No se genera aviso para el mismo día."));
+        (data.recordatorios_manana || []).forEach((reminder) => reminders.append(agentListRow(reminder.title, reminder.due_at || "Mañana")));
+      }
+      const finances = $("pm-finance-entries");
+      if (finances) {
+        finances.replaceChildren();
+        if (!(data.cuentas_por_cobrar || []).length) finances.append(agentListRow("Sin cuentas pendientes", "Las cuentas por cobrar aparecerán aquí."));
+        (data.cuentas_por_cobrar || []).forEach((entry) => {
+          const paid = document.createElement("button");
+          paid.type = "button";
+          paid.className = "pm-agent-state";
+          paid.textContent = "COBRADO";
+          paid.addEventListener("click", async () => {
+            try {
+              await apiRequest(`/api/agents/finanzas/${entry.id}/pagar`, { method: "POST", body: "{}" });
+              await refreshAgentPanel();
+              toast("Cuenta marcada como pagada");
+            } catch (error) { setAgentPanelStatus(error.message, true); }
+          });
+          finances.append(agentListRow(
+            `${entry.contact_name || "Cuenta por cobrar"} · ${formatAgentMoney({ [entry.currency]: entry.amount })}`,
+            `${entry.description}${entry.due_at ? ` · vence ${entry.due_at}` : ""}`,
+            paid
+          ));
+        });
+      }
+      await populateAgentFinanceContacts(data);
+      setAgentPanelStatus(`JARVIS CEO: 3 prioridades · ${data.capitanes?.length || 0} capitanes · ${data.agentes_total} roles. Ninguna acción externa se ejecuta sin aprobación.`);
+    } catch (error) {
+      setAgentPanelStatus(error.message, true);
+    }
+  }
+
+  $("pm-connect-worker")?.addEventListener("click", () => openModal("modal-api"));
+  $("pm-approve-all")?.addEventListener("click", () => {
+    const count = Number($("pm-proposal-count")?.textContent || 0);
+    if (!count) {
+      toast("No hay propuestas pendientes");
+      return;
+    }
+    askPmConfirm(
+      "Aprobar todo",
+      `¿Aprobar ${count} propuesta(s)? Esto registra tu aprobación; no entrega mensajes a servicios externos.`,
+      async () => {
+        try {
+          const result = await apiRequest("/api/agents/aprobar-todo", { method: "POST", body: "{}" });
+          await refreshAgentPanel();
+          toast(`${result.aprobadas || 0} propuestas aprobadas`);
+        } catch (error) { setAgentPanelStatus(error.message, true); }
+      }
+    );
+  });
+
+  $("pm-finance-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const kind = $("pm-finance-kind")?.value || "";
+    const amount = Number($("pm-finance-amount")?.value || 0);
+    const contactId = Number($("pm-finance-contact")?.value || 0);
+    const description = $("pm-finance-description")?.value.trim() || "";
+    if (kind === "receivable" && !contactId) {
+      setAgentPanelStatus("Selecciona el contacto que debe el pago.", true);
+      return;
+    }
+    try {
+      await apiRequest("/api/agents/finanzas", {
+        method: "POST",
+        body: JSON.stringify({
+          kind,
+          amount,
+          contact_id: contactId || null,
+          agent_id: $("pm-finance-agent")?.value || null,
+          currency: $("pm-finance-currency")?.value || "NIO",
+          description,
+          due_at: $("pm-finance-due")?.value || ""
+        })
+      });
+      $("pm-finance-form").reset();
+      await refreshAgentPanel();
+      toast(kind === "income" ? "Ingreso registrado" : "Cuenta por cobrar registrada");
+    } catch (error) { setAgentPanelStatus(error.message, true); }
+  });
+
   // ---- Panel Maestro ----
   function openMasterPanel() {
     const panel = $("panel-maestro");
@@ -1695,7 +1985,7 @@
     if (shell) shell.classList.add("is-master-mode");
     const scroll = panel.querySelector(".pm-scroll");
     if (scroll) scroll.scrollTop = 0;
-    renderMasterPanel();
+    refreshAgentPanel();
     window.jarvisMasterFX?.start?.();
     window.jarvisMasterFX?.pulse?.();
     playChime(340, 880, 0.22);
@@ -2202,6 +2492,6 @@
   }
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("service-worker.js?v=8").catch(() => {});
+    navigator.serviceWorker.register("service-worker.js?v=9").catch(() => {});
   }
 })();

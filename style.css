@@ -4974,3 +4974,222 @@ body.theme-light .data-card {
   color: #FFFFFF;
 }
 
+.pm-agent-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+
+.pm-agent-panel .pm-panel-head {
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.pm-agent-panel .pm-panel-head h3 {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.pm-agent-panel .pm-panel-sub {
+  display: block;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+
+.pm-ceo-brief {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding-left: 24px;
+  color: #F5FAFF;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.pm-ceo-brief li::marker {
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+
+.pm-agent-status {
+  min-height: 15px;
+  margin: 0;
+  color: #8FEAFF;
+  font: 600 10px var(--font-hud);
+  line-height: 1.45;
+}
+
+.pm-agent-status.is-error {
+  color: #FF9FA9;
+}
+
+.pm-agent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.pm-agent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid rgba(0, 212, 255, 0.22);
+  border-radius: 11px;
+  background: rgba(0, 11, 24, 0.66);
+}
+
+.pm-agent-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pm-agent-copy strong {
+  color: #F4FBFF;
+  font: 700 11px var(--font-hud);
+  overflow-wrap: anywhere;
+}
+
+.pm-agent-copy small {
+  color: rgba(205, 230, 245, 0.72);
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.pm-agent-state {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 5px 7px;
+  border: 1px solid rgba(255, 215, 0, 0.58);
+  border-radius: 8px;
+  color: #FFE98B;
+  background: rgba(255, 215, 0, 0.08);
+  font: 700 8px var(--font-hud);
+  letter-spacing: 0.04em;
+}
+
+.pm-agent-state.is-paused {
+  color: #B5C4D0;
+  border-color: rgba(181, 196, 208, 0.28);
+  background: rgba(181, 196, 208, 0.06);
+}
+
+.pm-agent-decision {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 5px;
+}
+
+.pm-hierarchy-details {
+  padding: 12px;
+}
+
+.pm-hierarchy-summary,
+.pm-agent-department > summary,
+.pm-agent-leader > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.pm-hierarchy-summary::-webkit-details-marker,
+.pm-agent-department > summary::-webkit-details-marker,
+.pm-agent-leader > summary::-webkit-details-marker {
+  display: none;
+}
+
+.pm-hierarchy-summary strong {
+  color: #FFF4BC;
+  font: 700 12px var(--font-hud);
+}
+
+.pm-hierarchy-summary span,
+.pm-agent-department > summary span,
+.pm-agent-leader > summary span {
+  color: rgba(201, 231, 245, 0.68);
+  font-size: 9px;
+  text-align: right;
+}
+
+.pm-agent-department {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid rgba(0, 212, 255, 0.2);
+  border-radius: 10px;
+  background: rgba(0, 9, 20, 0.48);
+}
+
+.pm-agent-department > summary strong,
+.pm-agent-leader > summary strong {
+  color: #EAF8FF;
+  font: 700 10px var(--font-hud);
+}
+
+.pm-agent-department > .pm-agent-row,
+.pm-agent-leader > .pm-agent-row {
+  margin-top: 7px;
+}
+
+.pm-agent-leader {
+  margin: 7px 0 0 9px;
+  padding: 7px;
+  border-left: 1px solid rgba(255, 215, 0, 0.36);
+}
+
+.pm-finance-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.pm-finance-form input,
+.pm-finance-form select {
+  width: 100%;
+  min-width: 0;
+  min-height: 37px;
+  padding: 7px 8px;
+  border: 1px solid rgba(0, 212, 255, 0.3);
+  border-radius: 8px;
+  color: #E8F8FF;
+  background: rgba(0, 8, 18, 0.9);
+  font: 500 10px var(--font-body);
+}
+
+.pm-finance-form #pm-finance-contact,
+.pm-finance-form #pm-finance-description,
+.pm-finance-form #pm-finance-agent,
+.pm-finance-form button {
+  grid-column: 1 / -1;
+}
+
+.pm-finance-form .pm-btn-gold {
+  min-height: 38px;
+}
+
+#pm-approve-all {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 6px 9px;
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+  .pm-agent-panel { padding: 9px; }
+  .pm-agent-row { padding: 7px; }
+  .pm-agent-copy strong { font-size: 10px; }
+  .pm-agent-copy small { font-size: 9px; }
+}
+
