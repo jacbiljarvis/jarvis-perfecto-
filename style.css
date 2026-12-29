@@ -2531,3 +2531,351 @@ body.theme-light .hud-modal {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============================================================
+   PANTALLA PRINCIPAL — REACTOR ARC MARK VII GIGANTE
+   ============================================================ */
+.screen-viewport.is-reactor-view {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(128px + var(--safe-b));
+}
+
+.screen-reactor {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  position: relative;
+}
+
+.rx-topbar {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 42px 1fr 42px;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  z-index: 2;
+}
+
+.rx-orb-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--cyan);
+  background: radial-gradient(circle at 35% 30%, rgba(0, 212, 255, 0.2), rgba(2, 10, 22, 0.88));
+  border: 1px solid rgba(0, 212, 255, 0.58);
+  box-shadow:
+    0 0 14px rgba(0, 212, 255, 0.28),
+    inset 0 0 10px rgba(0, 212, 255, 0.16);
+  transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.rx-orb-btn:active {
+  transform: scale(0.92);
+}
+
+.rx-orb-btn.is-listening {
+  color: var(--gold);
+  border-color: var(--gold);
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.72);
+}
+
+.rx-orb-btn svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rx-title-wrap {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.rx-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(19px, 5.4vw, 24px);
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  color: #F4FBFF;
+  text-shadow:
+    0 0 14px rgba(0, 212, 255, 0.55),
+    0 0 28px rgba(0, 212, 255, 0.22);
+}
+
+body.theme-light .rx-title {
+  color: #06213A;
+  text-shadow: 0 0 12px rgba(0, 148, 220, 0.22);
+}
+
+.rx-title-rule {
+  position: relative;
+  width: 82%;
+  max-width: 210px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.72), rgba(255, 215, 0, 0.55), rgba(0, 212, 255, 0.72), transparent);
+}
+
+.rx-title-rule i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  background: #D9F9FF;
+  transform: translate(-50%, -50%) rotate(45deg);
+  box-shadow: 0 0 10px var(--cyan), 0 0 18px rgba(0, 212, 255, 0.85);
+}
+
+/* Escenario gigante del Reactor */
+.rx-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
+
+.rx-watermark {
+  position: absolute;
+  top: 1%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-serif);
+  font-size: clamp(64px, 21vw, 88px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  color: rgba(145, 224, 255, 0.08);
+  -webkit-text-stroke: 1px rgba(0, 212, 255, 0.14);
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+  white-space: nowrap;
+}
+
+body.theme-light .rx-watermark {
+  color: rgba(0, 120, 190, 0.08);
+  -webkit-text-stroke: 1px rgba(0, 120, 190, 0.12);
+}
+
+.rx-trigger {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 356px);
+  max-height: 100%;
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rx-trigger:active {
+  transform: scale(0.96);
+}
+
+.rx-trigger.is-pulsing {
+  animation: rxPulseScale 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes rxPulseScale {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.045); }
+  100% { transform: scale(1); }
+}
+
+#big-reactor-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* Etiqueta ARC REACTOR / MARK VII / PWR */
+.rx-caption {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  z-index: 2;
+}
+
+.rx-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(13px, 3.8vw, 16px);
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  color: rgba(235, 248, 255, 0.92);
+  text-shadow: 0 0 12px rgba(0, 212, 255, 0.35);
+}
+
+body.theme-light .rx-name {
+  color: #08233C;
+}
+
+.rx-divider {
+  position: relative;
+  width: 168px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.8), transparent);
+}
+
+.rx-divider i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--cyan);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 8px var(--cyan), 0 0 14px var(--cyan);
+}
+
+.rx-mark {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(11px, 3.1vw, 13px);
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: var(--cyan);
+  text-shadow: 0 0 12px rgba(0, 212, 255, 0.65);
+}
+
+.rx-pwr-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 6px;
+  font-family: var(--font-hud);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: rgba(220, 240, 255, 0.78);
+}
+
+.rx-pwr-btn strong {
+  color: var(--gold);
+  font-weight: 700;
+  text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+}
+
+.rx-pwr-line {
+  width: 34px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.5), transparent);
+}
+
+/* Barra compacta de estado / onda de voz encima de "Pregunta a JARVIS..." */
+.rx-listen-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background:
+    linear-gradient(rgba(3, 14, 28, 0.76), rgba(2, 10, 20, 0.84)) padding-box,
+    linear-gradient(90deg, rgba(0, 212, 255, 0.55), rgba(255, 215, 0, 0.32), rgba(0, 212, 255, 0.55)) border-box;
+  border: 1px solid transparent;
+  box-shadow:
+    0 0 16px rgba(0, 212, 255, 0.2),
+    inset 0 0 12px rgba(0, 212, 255, 0.1);
+  flex-shrink: 0;
+  z-index: 2;
+}
+
+body.theme-light .rx-listen-strip {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.88), rgba(240, 248, 255, 0.92)) padding-box,
+    linear-gradient(90deg, rgba(0, 165, 230, 0.6), rgba(212, 165, 0, 0.4)) border-box;
+}
+
+.rx-listen-strip[data-mode="listening"] {
+  background:
+    linear-gradient(rgba(6, 18, 34, 0.88), rgba(4, 12, 24, 0.92)) padding-box,
+    linear-gradient(90deg, var(--gold), var(--cyan), var(--gold)) border-box;
+  box-shadow:
+    0 0 20px rgba(0, 212, 255, 0.38),
+    0 0 16px rgba(255, 215, 0, 0.26);
+}
+
+.rx-listen-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.rx-listen-title {
+  margin: 0;
+  font-family: var(--font-hud);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #F2FAFF;
+  line-height: 1.1;
+}
+
+body.theme-light .rx-listen-title {
+  color: #06213A;
+}
+
+.rx-listen-sub {
+  margin: 1px 0 0;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rx-wave-canvas {
+  width: 132px;
+  height: 28px;
+  flex: 0 0 132px;
+  display: block;
+}
+
+/* Destello activo del botón central del Reactor en la barra inferior */
+.hud-nav-core.is-active {
+  box-shadow:
+    0 0 0 2px rgba(0, 212, 255, 0.85),
+    0 0 22px rgba(0, 212, 255, 0.9),
+    0 0 18px rgba(255, 215, 0, 0.55);
+  transform: scale(1.06);
+}
+
+@media (max-height: 700px) {
+  .rx-listen-strip { padding: 5px 12px; }
+  .rx-wave-canvas { width: 112px; height: 24px; flex-basis: 112px; }
+  .rx-caption { gap: 2px; }
+  .rx-name { font-size: 12px; }
+  .rx-mark { font-size: 11px; }
+}
+

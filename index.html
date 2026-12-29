@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@300;400;500;600&family=Orbitron:wght@400;500;600;700;800&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <!-- Marco de dispositivo responsive: 390x844 en escritorio, 100% fluido en móvil -->
@@ -27,9 +27,61 @@
     <div class="screen-viewport" id="screen-viewport">
 
       <!-- ============================================================
+           PANTALLA PRINCIPAL — REACTOR ARC MARK VII (Gigante 390×844)
+           ============================================================ -->
+      <section id="reactor" class="screen screen-reactor is-active" aria-label="Reactor ARC Mark VII">
+        <header class="rx-topbar">
+          <button class="rx-orb-btn" id="btn-rx-voice" type="button" aria-label="Activar escucha de voz">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12h0M8 8v8M12 5v14M16 9v6M20 12h0"/>
+            </svg>
+          </button>
+
+          <div class="rx-title-wrap">
+            <h1 class="rx-title">J. A. R. V. I. S.</h1>
+            <div class="rx-title-rule" aria-hidden="true"><i></i></div>
+          </div>
+
+          <button class="rx-orb-btn" type="button" data-go="modulos" aria-label="Ir a Módulos">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/>
+              <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>
+              <circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
+        </header>
+
+        <div class="rx-stage">
+          <div class="rx-watermark" aria-hidden="true">JARVIS</div>
+          <button class="rx-trigger" id="big-reactor-trigger" type="button" aria-label="Reactor ARC Mark VII. Tocar para pulsar energía.">
+            <canvas id="big-reactor-canvas" aria-hidden="true"></canvas>
+          </button>
+        </div>
+
+        <div class="rx-caption">
+          <p class="rx-name">ARC REACTOR</p>
+          <div class="rx-divider" aria-hidden="true"><i></i></div>
+          <p class="rx-mark">MARK VII</p>
+          <button class="rx-pwr-btn" type="button" data-go="energia" aria-label="Abrir Energía">
+            <span class="rx-pwr-line" aria-hidden="true"></span>
+            <span>PWR <strong id="rx-pwr-val">87%</strong></span>
+            <span class="rx-pwr-line" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="rx-listen-strip" id="rx-listen-strip" data-mode="ready">
+          <div class="rx-listen-copy">
+            <p class="rx-listen-title" id="rx-listen-title">En línea...</p>
+            <p class="rx-listen-sub" id="rx-listen-sub">hable ahora, señor <span class="js-user-name">Jacbil</span>.</p>
+          </div>
+          <canvas id="rx-wave-canvas" class="rx-wave-canvas" aria-hidden="true"></canvas>
+        </div>
+      </section>
+
+      <!-- ============================================================
            PANTALLA 3 — MÓDULOS (Inicio principal)
            ============================================================ -->
-      <section id="modulos" class="screen is-active" aria-label="Módulos">
+      <section id="modulos" class="screen" aria-label="Módulos" hidden>
         <header class="mod-topbar">
           <button class="brand-badge" type="button" data-go="panel" aria-label="Abrir Mi Panel">
             <span class="mini-j-emblem">
@@ -651,7 +703,7 @@
 
       <!-- Navegación rápida entre las 3 pantallas principales -->
       <nav class="hud-nav" aria-label="Navegación principal">
-        <button class="hud-nav-btn is-active" type="button" data-go="modulos">
+        <button class="hud-nav-btn" type="button" data-go="modulos">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="3" y="3" width="7" height="7" rx="1.6"/>
             <rect x="14" y="3" width="7" height="7" rx="1.6"/>
@@ -669,7 +721,7 @@
           <span>Calendario</span>
         </button>
 
-        <button class="hud-nav-core" type="button" id="btn-core-pulse" aria-label="Pulso del reactor JARVIS">
+        <button class="hud-nav-core is-active" type="button" id="btn-core-pulse" data-go="reactor" aria-label="Pantalla principal del Reactor ARC">
           <span class="nav-core-wave" aria-hidden="true">
             <i></i><i></i><i></i><i></i><i></i>
           </span>
@@ -778,7 +830,7 @@
     <div class="hud-toast" id="hud-toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script src="reactor.js?v=2"></script>
-  <script src="app.js?v=2"></script>
+  <script src="reactor.js?v=3"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

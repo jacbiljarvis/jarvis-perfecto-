@@ -113,8 +113,8 @@
   }
 
   // Navegación entre pantallas
-  const SCREENS = ["modulos", "calendario", "panel", "chat", "energia"];
-  let currentScreen = "modulos";
+  const SCREENS = ["reactor", "modulos", "calendario", "panel", "chat", "energia"];
+  let currentScreen = "reactor";
 
   function goTo(id, silent = false) {
     if (!SCREENS.includes(id)) return;
@@ -127,10 +127,18 @@
     document.querySelectorAll(".hud-nav-btn").forEach((btn) => {
       btn.classList.toggle("is-active", btn.dataset.go === id);
     });
+    const coreNav = $("btn-core-pulse");
+    if (coreNav) coreNav.classList.toggle("is-active", id === "reactor");
 
     const viewport = $("screen-viewport");
-    if (viewport) viewport.scrollTop = 0;
+    if (viewport) {
+      viewport.scrollTop = 0;
+      viewport.classList.toggle("is-reactor-view", id === "reactor");
+    }
 
+    if (id === "reactor") {
+      requestAnimationFrame(() => window.jarvisFX?.resizeBigReactor?.());
+    }
     if (id === "calendario") renderCalendar();
     if (id === "energia") renderEnergy();
     if (id === "chat") renderChat();
@@ -143,7 +151,16 @@
   }
 
   document.querySelectorAll("[data-go]").forEach((el) => {
-    el.addEventListener("click", () => goTo(el.dataset.go));
+    el.addEventListener("click", () => {
+      const target = el.dataset.go;
+      if (target === "reactor" && currentScreen === "reactor") {
+        window.jarvisFX?.bigPulse?.();
+        playChime(220, 880, 0.24);
+        vibrate(20);
+        return;
+      }
+      goTo(target);
+    });
   });
 
   // Reactor MK VII y pulso central
@@ -164,10 +181,21 @@
     toast("Reactor MK VII · Núcleo estable al 87%");
   });
 
-  $("btn-core-pulse")?.addEventListener("click", () => {
-    triggerReactorPulse(0.5, 0.88);
-    if (currentScreen !== "chat") goTo("chat");
-    setTimeout(() => $("ask-input")?.focus(), 120);
+  $("big-reactor-trigger")?.addEventListener("click", () => {
+    const trig = $("big-reactor-trigger");
+    if (trig) {
+      trig.classList.remove("is-pulsing");
+      void trig.offsetWidth;
+      trig.classList.add("is-pulsing");
+    }
+    window.jarvisFX?.bigPulse?.();
+    playChime(200, 920, 0.28);
+    vibrate(22);
+    toast("Reactor ARC Mark VII · Núcleo estable");
+  });
+
+  $("btn-rx-voice")?.addEventListener("click", () => {
+    $("btn-mic")?.click();
   });
 
   $("btn-alerts")?.addEventListener("click", () => {
@@ -828,6 +856,7 @@
     r.lang = "es-NI";
     r.interimResults = false;
     micBtn.classList.add("is-listening");
+    window.jarvisFX?.setListening?.(true);
     toast("Escuchando... habla ahora");
 
     r.onresult = (e) => {
@@ -842,12 +871,14 @@
     r.onend = () => {
       recognition = null;
       micBtn.classList.remove("is-listening");
+      window.jarvisFX?.setListening?.(false);
     };
     try {
       r.start();
     } catch {
       recognition = null;
       micBtn.classList.remove("is-listening");
+      window.jarvisFX?.setListening?.(false);
     }
   });
 
@@ -866,12 +897,14 @@
       const topVal = $("stat-energy-val");
       const topBar = $("stat-energy-bar");
       const modSub = $("mod-energy-sub");
+      const rxPwr = $("rx-pwr-val");
       const circ = 351.86;
       if (arc) arc.style.strokeDashoffset = String(circ * (1 - p / 100));
       if (big) big.textContent = `${p}%`;
       if (topVal) topVal.textContent = `${p}%`;
       if (topBar) topBar.style.width = `${p}%`;
       if (modSub) modSub.textContent = `${p}% · Consumo óptimo`;
+      if (rxPwr) rxPwr.textContent = `${p}%`;
     };
 
     setGauge(pctVal);
@@ -935,15 +968,15 @@
     toast("Tarea agregada");
   });
 
-  // Inicialización — garantiza que la Pantalla Principal (Módulos) siempre abra activa
+  // Inicialización — abre en la Pantalla Principal (Reactor ARC Mark VII)
   syncUserIdentity();
   applyTheme();
   syncPanelStats();
   renderCalendar();
   renderChat();
-  goTo(location.hash && SCREENS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "modulos", true);
+  goTo(location.hash && SCREENS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "reactor", true);
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("service-worker.js?v=2").catch(() => {});
+    navigator.serviceWorker.register("service-worker.js?v=3").catch(() => {});
   }
 })();
