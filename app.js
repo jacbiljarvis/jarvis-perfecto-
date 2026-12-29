@@ -247,6 +247,29 @@
     if (gemSub) gemSub.textContent = hasKey ? "API Key conectada ✓" : "Configura tu API Key";
     const chatTag = $("chat-mode-tag");
     if (chatTag) chatTag.textContent = hasKey ? "GEMINI AI CONECTADO EN LÍNEA" : "NÚCLEO INTELIGENTE LOCAL";
+
+    const lvlVal = Math.max(1, Math.min(99, Number(read("nivel", "7")) || 7));
+    const lvlEl = $("panel-level-val");
+    if (lvlEl) lvlEl.textContent = `NIVEL ${lvlVal}`;
+
+    const plan = read("plan", "pro") === "free" ? "free" : "pro";
+    const planEl = $("panel-plan-val");
+    if (planEl) planEl.textContent = plan === "pro" ? "PREMIUM" : "GRATIS";
+
+    const noticeEl = $("panel-status-notice");
+    if (noticeEl) {
+      const blocked = read("usuario_bloqueado", "0") === "1";
+      const off = read("jarvis_apagado", "0") === "1";
+      if (blocked) {
+        noticeEl.textContent = "Acceso bloqueado por el administrador.";
+        noticeEl.hidden = false;
+      } else if (off) {
+        noticeEl.textContent = "JARVIS está apagado temporalmente para este usuario.";
+        noticeEl.hidden = false;
+      } else {
+        noticeEl.hidden = true;
+      }
+    }
   }
 
   // Cambiar foto de perfil
@@ -785,6 +808,18 @@
 
     pushChat("user", prompt);
     const statusEl = $("chat-status");
+
+    if (read("usuario_bloqueado", "0") === "1") {
+      pushChat("model", "Acceso bloqueado por el administrador.");
+      if (statusEl) statusEl.textContent = "Usuario bloqueado";
+      return;
+    }
+    if (read("jarvis_apagado", "0") === "1") {
+      pushChat("model", "JARVIS está apagado para este usuario.");
+      if (statusEl) statusEl.textContent = "JARVIS apagado";
+      return;
+    }
+
     if (statusEl) statusEl.textContent = "Procesando en núcleo J.A.R.V.I.S...";
 
     const apiKey = (read("llave", "") || "").trim();
@@ -848,6 +883,14 @@
   let recognition = null;
   const micBtn = $("btn-mic");
   micBtn?.addEventListener("click", () => {
+    if (read("usuario_bloqueado", "0") === "1") {
+      toast("Acceso bloqueado por el administrador");
+      return;
+    }
+    if (read("jarvis_apagado", "0") === "1") {
+      toast("JARVIS está apagado para este usuario");
+      return;
+    }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
       toast("Reconocimiento de voz no disponible aquí");
@@ -978,51 +1021,35 @@
   });
 
   // ============================================================
-  // MODO VENTA OCULTO — Solo se activa con 5 toques seguidos en la J dorada
+  // PANEL MAESTRO OCULTO — Solo dueño (5 toques en J dorada + PIN)
   // ============================================================
   const SECRET_TAP_TARGET = 5;
   const SECRET_TAP_WINDOW_MS = 950;
+  const PIN_MIN_LEN = 4;
+  const PIN_MAX_LEN = 6;
+  const PIN_MAX_ATTEMPTS = 5;
+  const PIN_LOCKOUT_MS = 30000;
+
   let secretTapCount = 0;
   let secretTapTimer = null;
 
-  let salesActive = false;
-  let salesMuted = false;
-  let salesStep = 0;
-  let salesRunId = 0;
-  let salesTimer = null;
-  let salesLevelTimer = null;
-  let salesPausedForSheet = false;
-  let lastLeadSummary = "";
+  let masterOpen = false;
+  let pinMode = "verify"; // "setup-1" | "setup-2" | "verify" | "change-old" | "change-new-1" | "change-new-2"
+  let pinBuffer = "";
+  let pinTempFirst = "";
+  let pinAttempts = 0;
+  let pinLockUntil = 0;
+  let pinLockTimer = null;
 
-  const SALES_STEPS = [
-    {
-      stage: "voz",
-      feat: "voz",
-      kicker: "VOZ QUE TE CONOCE",
-      speech: "Bienvenido. Soy JARVIS PRO, el asistente diseñado para conocerte, recordar tu historia y evolucionar contigo.",
-      durationMs: 6800
-    },
-    {
-      stage: "memoria",
-      feat: "memoria",
-      kicker: "DEMO · CÓMO RECUERDA (6 MESES)",
-      speech: "Recuerdo que hace seis meses fijaste tu meta de expansión y que prefieres tus reuniones por la mañana.",
-      durationMs: 6800
-    },
-    {
-      stage: "calendario",
-      feat: "calendario",
-      kicker: "DEMO · CÓMO AGENDA",
-      speech: "Calendario listo. Agendé tu reunión estratégica para mañana a las nueve de la mañana con recordatorio inteligente.",
-      durationMs: 7000
-    },
-    {
-      stage: "reactor",
-      feat: "reactor",
-      kicker: "DEMO · CÓMO SUBE DE NIVEL",
-      speech: "Con cada meta completada tu reactor acumula experiencia. Energía al cien por ciento. Subiendo a nivel ocho PRO.",
-      durationMs: 7600
-    }
+  let pmFilter = "all";
+  let pmSearch = "";
+  let pmConfirmAction = null;
+
+  const DEFAULT_LOCAL_USERS = [
+    { id: "u-elena", name: "Elena R.", plan: "pro", energy: 92, level: 5, memCount: 84, memKB: 18.4, blocked: false, jarvisOff: false },
+    { id: "u-mateo", name: "Mateo G.", plan: "free", energy: 74, level: 2, memCount: 19, memKB: 3.1, blocked: false, jarvisOff: false },
+    { id: "u-sofia", name: "Sofía M.", plan: "pro", energy: 81, level: 6, memCount: 112, memKB: 24.7, blocked: false, jarvisOff: false },
+    { id: "u-luis", name: "Luis V.", plan: "free", energy: 45, level: 1, memCount: 8, memKB: 1.2, blocked: true, jarvisOff: true }
   ];
 
   function resetSecretTap() {
@@ -1031,9 +1058,86 @@
     secretTapTimer = null;
   }
 
+  function makeSalt() {
+    try {
+      const buf = new Uint8Array(12);
+      crypto.getRandomValues(buf);
+      return Array.from(buf, (b) => b.toString(16).padStart(2, "0")).join("");
+    } catch {
+      return `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`;
+    }
+  }
+
+  async function hashPin(pin, salt) {
+    const raw = `${salt}:${pin}:jarvis-owner`;
+    if (window.crypto?.subtle?.digest) {
+      const data = new TextEncoder().encode(raw);
+      const digest = await crypto.subtle.digest("SHA-256", data);
+      return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    let h = 2166136261;
+    for (let i = 0; i < raw.length; i += 1) {
+      h ^= raw.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return `f-${(h >>> 0).toString(16)}`;
+  }
+
+  function hasStoredPin() {
+    return Boolean(read("master_pin_hash", "") && read("master_pin_salt", ""));
+  }
+
+  function getActiveDeviceMemStats() {
+    const mems = readJSON("memoria", []);
+    let bytes = 0;
+    try {
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith(KEY_PREFIX))
+        .forEach((k) => {
+          bytes += (k.length + (localStorage.getItem(k) || "").length) * 2;
+        });
+    } catch {}
+    const kb = Math.max(0.4, Math.round((bytes / 1024) * 10) / 10);
+    return {
+      count: BASE_MEMORIES + mems.length,
+      extraCount: mems.length,
+      kb
+    };
+  }
+
+  function loadManagedUsers() {
+    const stored = readJSON("master_users", null);
+    if (Array.isArray(stored)) return stored;
+    writeJSON("master_users", DEFAULT_LOCAL_USERS);
+    return DEFAULT_LOCAL_USERS.map((u) => ({ ...u }));
+  }
+
+  function saveManagedUsers(list) {
+    writeJSON("master_users", list);
+  }
+
+  function getAllUsersMerged() {
+    const memStats = getActiveDeviceMemStats();
+    const ownerEnergy = parseInt($("stat-energy-val")?.textContent || "87", 10) || 87;
+    const ownerEntry = {
+      id: "owner-local",
+      isCurrent: true,
+      name: getUserName(),
+      plan: read("plan", "pro") === "free" ? "free" : "pro",
+      energy: ownerEnergy,
+      level: Math.max(1, Math.min(99, Number(read("nivel", "7")) || 7)),
+      memCount: memStats.count,
+      extraMemCount: memStats.extraCount,
+      memKB: memStats.kb,
+      blocked: read("usuario_bloqueado", "0") === "1",
+      jarvisOff: read("jarvis_apagado", "0") === "1"
+    };
+    return [ownerEntry, ...loadManagedUsers()];
+  }
+
   const avCore = $("av-core");
   avCore?.addEventListener("click", (e) => {
-    if (currentScreen !== "panel" || salesActive) return;
+    if (currentScreen !== "panel" || masterOpen) return;
     e.stopPropagation();
     secretTapCount += 1;
     clearTimeout(secretTapTimer);
@@ -1044,11 +1148,11 @@
 
     if (secretTapCount >= SECRET_TAP_TARGET) {
       resetSecretTap();
-      openSalesMode();
+      openPinGate(hasStoredPin() ? "verify" : "setup-1");
       return;
     }
 
-    playChime(460 + secretTapCount * 70, 520 + secretTapCount * 90, 0.055);
+    playChime(460 + secretTapCount * 65, 520 + secretTapCount * 85, 0.055);
     vibrate(8);
     secretTapTimer = setTimeout(resetSecretTap, SECRET_TAP_WINDOW_MS);
   });
@@ -1059,319 +1163,556 @@
     resetSecretTap();
   });
 
-  function clearSalesTimers() {
-    clearTimeout(salesTimer);
-    clearTimeout(salesLevelTimer);
-    salesTimer = null;
-    salesLevelTimer = null;
-  }
-
-  function stopSalesSpeech() {
-    try {
-      window.speechSynthesis?.cancel();
-    } catch {}
-  }
-
-  function updateSalesVoiceUI(speaking) {
-    const wave = $("sales-wave");
-    const label = $("sales-voice-label");
-    if (wave) wave.classList.toggle("is-paused", !speaking);
-    if (label) {
-      if (salesPausedForSheet) label.textContent = "Demo en pausa";
-      else if (salesMuted) label.textContent = "Voz silenciada";
-      else if (speaking) label.textContent = "JARVIS hablando...";
-      else label.textContent = "Demo automática activa";
-    }
-  }
-
-  function speakSalesLine(text, runId, onDone) {
-    let doneCalled = false;
-    const finish = () => {
-      if (doneCalled || runId !== salesRunId) return;
-      doneCalled = true;
-      onDone();
-    };
-
-    if (salesMuted || !window.speechSynthesis) {
-      updateSalesVoiceUI(false);
-      return finish;
-    }
-
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      const voices = window.speechSynthesis.getVoices();
-      const voice =
-        voices.find((v) => v.lang === "es-NI") ||
-        voices.find((v) => v.lang === "es-MX") ||
-        voices.find((v) => v.lang === "es-US") ||
-        voices.find((v) => v.lang.startsWith("es")) ||
-        null;
-      u.lang = voice ? voice.lang : "es-NI";
-      if (voice) u.voice = voice;
-      u.pitch = 0.88;
-      u.rate = 0.99;
-      u.onstart = () => {
-        if (runId === salesRunId && !salesPausedForSheet) updateSalesVoiceUI(true);
-      };
-      u.onend = () => {
-        if (runId === salesRunId) {
-          updateSalesVoiceUI(false);
-          clearTimeout(salesTimer);
-          salesTimer = setTimeout(finish, 950);
-        }
-      };
-      u.onerror = () => {
-        if (runId === salesRunId) updateSalesVoiceUI(false);
-      };
-      updateSalesVoiceUI(true);
-      window.speechSynthesis.speak(u);
-    } catch {
-      updateSalesVoiceUI(false);
-    }
-    return finish;
-  }
-
-  function renderSalesStep(index) {
-    salesStep = ((index % SALES_STEPS.length) + SALES_STEPS.length) % SALES_STEPS.length;
-    const step = SALES_STEPS[salesStep];
-    const runId = ++salesRunId;
-    clearSalesTimers();
-
-    const kicker = $("sales-scene-kicker");
-    const speech = $("sales-scene-speech");
-    const scene = $("sales-scene");
-    if (kicker) kicker.textContent = step.kicker;
-    if (speech) speech.textContent = step.speech;
-    if (scene) {
-      scene.dataset.stage = step.stage;
-      scene.style.animation = "none";
-      void scene.offsetWidth;
-      scene.style.animation = "";
-    }
-
-    for (let i = 0; i < SALES_STEPS.length; i += 1) {
-      const vis = $(`sales-vis-${i}`);
-      if (vis) vis.hidden = i !== salesStep;
-    }
-
-    document.querySelectorAll(".sales-dot").forEach((dot) => {
-      dot.classList.toggle("is-active", Number(dot.dataset.salesStep) === salesStep);
+  // ---- PIN Gate ----
+  function syncPinDots(shake = false) {
+    const wrap = $("pm-pin-dots");
+    if (!wrap) return;
+    wrap.querySelectorAll("i").forEach((dot, idx) => {
+      dot.classList.toggle("is-filled", idx < pinBuffer.length);
     });
+    if (shake) {
+      wrap.classList.remove("is-shake");
+      void wrap.offsetWidth;
+      wrap.classList.add("is-shake");
+    }
+  }
 
-    document.querySelectorAll(".sales-feature-card").forEach((card) => {
-      card.classList.toggle("is-lit", card.dataset.feat === step.feat);
-    });
-
-    const reactor = $("sales-reactor");
-    const reactorLvl = $("sales-reactor-lvl");
-    const xpFill = $("sales-xp-fill");
-    const xpPct = $("sales-xp-pct");
-    const lvlBadge = $("sales-lvl-badge");
-    const lvlCaption = $("sales-lvl-caption");
-
-    if (step.stage === "reactor") {
-      if (reactor) reactor.classList.remove("is-levelup");
-      if (reactorLvl) reactorLvl.textContent = "NVL 7";
-      if (xpFill) xpFill.style.width = "70%";
-      if (xpPct) xpPct.textContent = "70%";
-      if (lvlBadge) lvlBadge.textContent = "NIVEL 7 → NIVEL 8";
-      if (lvlCaption) lvlCaption.textContent = "Reactor ARC cargando experiencia...";
-
-      salesLevelTimer = setTimeout(() => {
-        if (runId !== salesRunId || !salesActive) return;
-        if (xpFill) xpFill.style.width = "100%";
-        if (xpPct) xpPct.textContent = "100%";
-        if (lvlBadge) lvlBadge.textContent = "NIVEL 8 PRO · DESBLOQUEADO";
-        if (lvlCaption) lvlCaption.textContent = "Potencia máxima activada · Evolución en vivo";
-        if (reactorLvl) reactorLvl.textContent = "NVL 8";
-        if (reactor) reactor.classList.add("is-levelup");
-        playChime(440, 1080, 0.28);
-        window.jarvisFX?.pulse?.(0.5, 0.2);
-      }, 900);
+  function setPinError(msg) {
+    const el = $("pm-pin-error");
+    if (!el) return;
+    if (!msg) {
+      el.hidden = true;
+      el.textContent = "";
     } else {
-      if (reactor) reactor.classList.remove("is-levelup");
-      if (reactorLvl) reactorLvl.textContent = "NVL 7";
+      el.textContent = msg;
+      el.hidden = false;
+    }
+  }
+
+  function syncPinCopy() {
+    const title = $("pm-pin-title");
+    const sub = $("pm-pin-sub");
+    const hint = $("pm-pin-hint");
+    if (pinMode === "setup-1") {
+      if (title) title.textContent = "Configurar PIN Maestro";
+      if (sub) sub.textContent = "Crea tu PIN secreto (4 a 6 dígitos)";
+      if (hint) hint.textContent = "Se guarda cifrado en este dispositivo";
+    } else if (pinMode === "setup-2") {
+      if (title) title.textContent = "Confirmar PIN Maestro";
+      if (sub) sub.textContent = "Vuelve a escribir el mismo PIN";
+      if (hint) hint.textContent = "";
+    } else if (pinMode === "change-old") {
+      if (title) title.textContent = "Cambiar PIN";
+      if (sub) sub.textContent = "Ingresa tu PIN actual";
+      if (hint) hint.textContent = "";
+    } else if (pinMode === "change-new-1") {
+      if (title) title.textContent = "Nuevo PIN Maestro";
+      if (sub) sub.textContent = "Elige 4 a 6 dígitos";
+      if (hint) hint.textContent = "";
+    } else if (pinMode === "change-new-2") {
+      if (title) title.textContent = "Confirmar nuevo PIN";
+      if (sub) sub.textContent = "Repite el nuevo PIN para guardar";
+      if (hint) hint.textContent = "";
+    } else {
+      if (title) title.textContent = "Acceso del Dueño";
+      if (sub) sub.textContent = "Ingresa tu PIN secreto";
+      if (hint) hint.textContent = "Solo autorizado para el propietario";
+    }
+  }
+
+  function checkPinLockout() {
+    const remaining = Math.ceil((pinLockUntil - Date.now()) / 1000);
+    if (remaining > 0) {
+      setPinError(`Demasiados intentos. Espera ${remaining}s.`);
+      clearTimeout(pinLockTimer);
+      pinLockTimer = setTimeout(checkPinLockout, 1000);
+      return true;
+    }
+    clearTimeout(pinLockTimer);
+    return false;
+  }
+
+  function openPinGate(mode) {
+    closeAllModals();
+    pinMode = mode;
+    pinBuffer = "";
+    pinTempFirst = "";
+    setPinError("");
+    syncPinCopy();
+    syncPinDots(false);
+    const gate = $("master-pin-gate");
+    if (gate) gate.hidden = false;
+    checkPinLockout();
+    playChime(320, 620, 0.12);
+  }
+
+  function closePinGate() {
+    const gate = $("master-pin-gate");
+    if (gate) gate.hidden = true;
+    pinBuffer = "";
+    pinTempFirst = "";
+    clearTimeout(pinLockTimer);
+    setPinError("");
+  }
+
+  async function submitPin() {
+    if (pinMode === "verify" || pinMode === "change-old") {
+      if (checkPinLockout()) return;
     }
 
-    if (salesPausedForSheet) {
-      updateSalesVoiceUI(false);
+    if (pinBuffer.length < PIN_MIN_LEN) {
+      setPinError(`El PIN debe tener entre ${PIN_MIN_LEN} y ${PIN_MAX_LEN} dígitos.`);
+      syncPinDots(true);
       return;
     }
 
-    const advance = () => {
-      if (!salesActive || salesPausedForSheet || runId !== salesRunId) return;
-      renderSalesStep(salesStep + 1);
-    };
-
-    const finish = speakSalesLine(step.speech, runId, advance);
-    salesTimer = setTimeout(finish, step.durationMs);
-  }
-
-  function syncSalesMuteUI() {
-    const onIcon = $("sales-icon-sound-on");
-    const offIcon = $("sales-icon-sound-off");
-    if (onIcon) onIcon.hidden = salesMuted;
-    if (offIcon) offIcon.hidden = !salesMuted;
-  }
-
-  function openSalesMode() {
-    const overlay = $("modo-venta");
-    const shell = $("app-shell");
-    if (!overlay) return;
-    closeAllModals();
-    salesActive = true;
-    salesPausedForSheet = false;
-    salesMuted = false;
-    syncSalesMuteUI();
-
-    overlay.hidden = false;
-    if (shell) shell.classList.add("is-sales-mode");
-    const scroll = overlay.querySelector(".sales-scroll");
-    if (scroll) scroll.scrollTop = 0;
-
-    playChime(320, 960, 0.26);
-    vibrate(25);
-    window.jarvisFX?.pulse?.(0.5, 0.28);
-    renderSalesStep(0);
-  }
-
-  function closeSalesMode() {
-    const overlay = $("modo-venta");
-    const shell = $("app-shell");
-    const sheet = $("sales-lead-sheet");
-    salesActive = false;
-    salesPausedForSheet = false;
-    salesRunId += 1;
-    clearSalesTimers();
-    stopSalesSpeech();
-
-    if (sheet) sheet.hidden = true;
-    if (overlay) overlay.hidden = true;
-    if (shell) shell.classList.remove("is-sales-mode");
-    resetSecretTap();
-    goTo("panel", true);
-    playChime(420, 260, 0.12);
-  }
-
-  $("sales-btn-exit")?.addEventListener("click", closeSalesMode);
-
-  $("sales-btn-replay")?.addEventListener("click", () => {
-    if (!salesActive) return;
-    salesPausedForSheet = false;
-    const sheet = $("sales-lead-sheet");
-    if (sheet) sheet.hidden = true;
-    stopSalesSpeech();
-    renderSalesStep(0);
-    playChime(480, 760, 0.12);
-  });
-
-  $("sales-btn-mute")?.addEventListener("click", () => {
-    salesMuted = !salesMuted;
-    syncSalesMuteUI();
-    if (salesMuted) {
-      stopSalesSpeech();
-      updateSalesVoiceUI(false);
-    } else if (salesActive && !salesPausedForSheet) {
-      renderSalesStep(salesStep);
-    }
-  });
-
-  document.querySelectorAll(".sales-dot").forEach((dot) => {
-    dot.addEventListener("click", () => {
-      if (!salesActive) return;
-      salesPausedForSheet = false;
-      stopSalesSpeech();
-      renderSalesStep(Number(dot.dataset.salesStep) || 0);
+    if (pinMode === "setup-1" || pinMode === "change-new-1") {
+      pinTempFirst = pinBuffer;
+      pinBuffer = "";
+      pinMode = pinMode === "setup-1" ? "setup-2" : "change-new-2";
+      setPinError("");
+      syncPinCopy();
+      syncPinDots(false);
       playChime(500, 720, 0.08);
-    });
-  });
-
-  function openLeadSheet() {
-    const sheet = $("sales-lead-sheet");
-    const formWrap = $("sales-lead-form-wrap");
-    const doneWrap = $("sales-lead-done");
-    const err = $("sales-lead-error");
-    if (!sheet) return;
-    salesPausedForSheet = true;
-    salesRunId += 1;
-    clearSalesTimers();
-    stopSalesSpeech();
-    updateSalesVoiceUI(false);
-    if (formWrap) formWrap.hidden = false;
-    if (doneWrap) doneWrap.hidden = true;
-    if (err) err.hidden = true;
-    sheet.hidden = false;
-    setTimeout(() => $("sales-lead-name")?.focus(), 100);
-    playChime(520, 860, 0.14);
-  }
-
-  function closeLeadSheet() {
-    const sheet = $("sales-lead-sheet");
-    if (sheet) sheet.hidden = true;
-    if (salesActive) {
-      salesPausedForSheet = false;
-      renderSalesStep(salesStep);
+      return;
     }
-  }
 
-  $("sales-btn-want")?.addEventListener("click", openLeadSheet);
-  $("sales-sheet-close")?.addEventListener("click", closeLeadSheet);
-  $("sales-lead-done-close")?.addEventListener("click", closeLeadSheet);
-  $("sales-lead-sheet")?.addEventListener("click", (e) => {
-    if (e.target.id === "sales-lead-sheet") closeLeadSheet();
-  });
-
-  $("sales-lead-submit")?.addEventListener("click", () => {
-    const nameInput = $("sales-lead-name");
-    const contactInput = $("sales-lead-contact");
-    const err = $("sales-lead-error");
-    const name = (nameInput?.value || "").trim();
-    const contact = (contactInput?.value || "").trim();
-
-    if (!name || !contact) {
-      if (err) {
-        err.textContent = "Por favor ingresa tu nombre y WhatsApp o correo.";
-        err.hidden = false;
+    if (pinMode === "setup-2" || pinMode === "change-new-2") {
+      if (pinBuffer !== pinTempFirst) {
+        pinBuffer = "";
+        pinTempFirst = "";
+        pinMode = pinMode === "setup-2" ? "setup-1" : "change-new-1";
+        syncPinCopy();
+        syncPinDots(true);
+        setPinError("Los PIN no coinciden. Inténtalo de nuevo.");
+        return;
+      }
+      const salt = makeSalt();
+      const digest = await hashPin(pinBuffer, salt);
+      write("master_pin_salt", salt);
+      write("master_pin_hash", digest);
+      pinAttempts = 0;
+      pinLockUntil = 0;
+      const wasChange = pinMode === "change-new-2";
+      closePinGate();
+      if (!wasChange) {
+        openMasterPanel();
+        toast("PIN Maestro creado y panel desbloqueado");
+      } else {
+        toast("PIN Maestro actualizado");
       }
       return;
     }
 
-    if (err) err.hidden = true;
-    const leads = readJSON("venta_leads", []);
-    const entry = {
-      name,
-      contact,
-      date: new Date().toISOString()
-    };
-    leads.unshift(entry);
-    writeJSON("venta_leads", leads);
-    lastLeadSummary = `Solicitud JARVIS PRO\nNombre: ${name}\nContacto: ${contact}`;
+    const salt = read("master_pin_salt", "");
+    const storedHash = read("master_pin_hash", "");
+    const candidate = await hashPin(pinBuffer, salt);
 
-    if (nameInput) nameInput.value = "";
-    if (contactInput) contactInput.value = "";
-
-    const formWrap = $("sales-lead-form-wrap");
-    const doneWrap = $("sales-lead-done");
-    const doneCopy = $("sales-done-copy");
-    if (formWrap) formWrap.hidden = true;
-    if (doneWrap) doneWrap.hidden = false;
-    if (doneCopy) {
-      doneCopy.textContent = `Gracias, ${name}. Tu solicitud para JARVIS PRO quedó guardada con contacto ${contact}.`;
+    if (candidate !== storedHash) {
+      pinBuffer = "";
+      pinAttempts += 1;
+      syncPinDots(true);
+      playChime(240, 140, 0.16);
+      vibrate(30);
+      if (pinAttempts >= PIN_MAX_ATTEMPTS) {
+        pinLockUntil = Date.now() + PIN_LOCKOUT_MS;
+        pinAttempts = 0;
+        checkPinLockout();
+      } else {
+        const left = PIN_MAX_ATTEMPTS - pinAttempts;
+        setPinError(`PIN incorrecto. Quedan ${left} intento(s).`);
+      }
+      return;
     }
-    playChime(440, 1120, 0.28);
-    vibrate(22);
-    window.jarvisFX?.pulse?.(0.5, 0.5);
+
+    pinAttempts = 0;
+    pinLockUntil = 0;
+    pinBuffer = "";
+
+    if (pinMode === "change-old") {
+      pinMode = "change-new-1";
+      setPinError("");
+      syncPinCopy();
+      syncPinDots(false);
+      playChime(520, 820, 0.1);
+      return;
+    }
+
+    closePinGate();
+    openMasterPanel();
+  }
+
+  function handlePinKey(key) {
+    if (key === "back") {
+      pinBuffer = pinBuffer.slice(0, -1);
+      syncPinDots(false);
+      setPinError("");
+      return;
+    }
+    if (key === "ok") {
+      submitPin();
+      return;
+    }
+    if (/^\d$/.test(key) && pinBuffer.length < PIN_MAX_LEN) {
+      pinBuffer += key;
+      syncPinDots(false);
+      setPinError("");
+      playChime(520, 620, 0.04);
+      vibrate(6);
+    }
+  }
+
+  document.querySelectorAll("[data-pin-key]").forEach((btn) => {
+    btn.addEventListener("click", () => handlePinKey(btn.dataset.pinKey));
   });
 
-  $("sales-lead-copy-btn")?.addEventListener("click", async () => {
-    if (!lastLeadSummary) return;
-    try {
-      await navigator.clipboard.writeText(lastLeadSummary);
-      toast("Datos copiados al portapapeles");
-    } catch {
-      toast("No se pudo copiar automáticamente");
+  $("pm-pin-cancel")?.addEventListener("click", closePinGate);
+  $("master-pin-gate")?.addEventListener("click", (e) => {
+    if (e.target.id === "master-pin-gate") closePinGate();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    const gate = $("master-pin-gate");
+    if (!gate || gate.hidden) return;
+    if (/^\d$/.test(e.key)) handlePinKey(e.key);
+    else if (e.key === "Backspace") handlePinKey("back");
+    else if (e.key === "Enter") handlePinKey("ok");
+    else if (e.key === "Escape") closePinGate();
+  });
+
+  // ---- Panel Maestro ----
+  function openMasterPanel() {
+    const panel = $("panel-maestro");
+    const shell = $("app-shell");
+    if (!panel) return;
+    masterOpen = true;
+    panel.hidden = false;
+    if (shell) shell.classList.add("is-master-mode");
+    const scroll = panel.querySelector(".pm-scroll");
+    if (scroll) scroll.scrollTop = 0;
+    renderMasterPanel();
+    playChime(340, 880, 0.22);
+    vibrate(20);
+    window.jarvisFX?.pulse?.(0.5, 0.22);
+  }
+
+  function closeMasterPanel() {
+    const panel = $("panel-maestro");
+    const shell = $("app-shell");
+    const addForm = $("pm-add-form");
+    const confirmBd = $("pm-confirm-backdrop");
+    masterOpen = false;
+    pmConfirmAction = null;
+    if (addForm) addForm.hidden = true;
+    if (confirmBd) confirmBd.hidden = true;
+    if (panel) panel.hidden = true;
+    if (shell) shell.classList.remove("is-master-mode");
+    syncPanelStats();
+    resetSecretTap();
+    goTo("panel", true);
+    playChime(420, 240, 0.12);
+  }
+
+  function askPmConfirm(title, desc, action) {
+    pmConfirmAction = action;
+    const bd = $("pm-confirm-backdrop");
+    const t = $("pm-confirm-title");
+    const d = $("pm-confirm-desc");
+    if (t) t.textContent = title;
+    if (d) d.textContent = desc;
+    if (bd) bd.hidden = false;
+  }
+
+  $("pm-confirm-cancel")?.addEventListener("click", () => {
+    pmConfirmAction = null;
+    const bd = $("pm-confirm-backdrop");
+    if (bd) bd.hidden = true;
+  });
+
+  $("pm-confirm-ok")?.addEventListener("click", () => {
+    const fn = pmConfirmAction;
+    pmConfirmAction = null;
+    const bd = $("pm-confirm-backdrop");
+    if (bd) bd.hidden = true;
+    if (fn) fn();
+  });
+
+  function updateUserRecord(id, patchFn) {
+    if (id === "owner-local") {
+      const current = getAllUsersMerged()[0];
+      const next = patchFn({ ...current });
+      write("nivel", String(Math.max(1, Math.min(99, next.level))));
+      write("plan", next.plan === "free" ? "free" : "pro");
+      write("usuario_bloqueado", next.blocked ? "1" : "0");
+      write("jarvis_apagado", next.jarvisOff ? "1" : "0");
+      syncPanelStats();
+    } else {
+      const list = loadManagedUsers();
+      const idx = list.findIndex((u) => u.id === id);
+      if (idx === -1) return;
+      list[idx] = patchFn({ ...list[idx] });
+      saveManagedUsers(list);
     }
+    renderMasterPanel();
+  }
+
+  function clearUserMemory(user) {
+    if (user.isCurrent) {
+      writeJSON("memoria", []);
+      syncPanelStats();
+      renderMemories();
+      toast(`Memoria extra borrada para ${user.name}`);
+    } else {
+      updateUserRecord(user.id, (u) => ({ ...u, memCount: 0, memKB: 0 }));
+      toast(`Memoria borrada para ${user.name}`);
+      return;
+    }
+    renderMasterPanel();
+  }
+
+  function deleteUserRecord(id) {
+    const list = loadManagedUsers().filter((u) => u.id !== id);
+    saveManagedUsers(list);
+    renderMasterPanel();
+    toast("Usuario eliminado del registro local");
+  }
+
+  function makeTag(text, cls) {
+    const s = document.createElement("span");
+    s.className = `pm-tag ${cls}`;
+    s.textContent = text;
+    return s;
+  }
+
+  function renderMasterPanel() {
+    const all = getAllUsersMerged();
+    const total = all.length;
+    const proCount = all.filter((u) => u.plan === "pro").length;
+    const freeCount = total - proCount;
+    const blockedCount = all.filter((u) => u.blocked).length;
+    const activeJarvisCount = all.filter((u) => !u.jarvisOff && !u.blocked).length;
+    const totalMemItems = all.reduce((sum, u) => sum + (Number(u.memCount) || 0), 0);
+    const totalMemKB = Math.round(all.reduce((sum, u) => sum + (Number(u.memKB) || 0), 0) * 10) / 10;
+
+    if ($("pm-stat-total")) $("pm-stat-total").textContent = String(total);
+    if ($("pm-stat-pro")) $("pm-stat-pro").textContent = String(proCount);
+    if ($("pm-stat-free")) $("pm-stat-free").textContent = String(freeCount);
+    if ($("pm-stat-blocked")) $("pm-stat-blocked").textContent = String(blockedCount);
+    if ($("pm-summary-mem")) $("pm-summary-mem").textContent = `Memoria total: ${totalMemItems} ítems · ${totalMemKB} KB`;
+    if ($("pm-summary-on")) $("pm-summary-on").textContent = `JARVIS activos: ${activeJarvisCount}/${total}`;
+
+    const q = pmSearch.trim().toLowerCase();
+    const filtered = all.filter((u) => {
+      if (pmFilter === "pro" && u.plan !== "pro") return false;
+      if (pmFilter === "free" && u.plan !== "free") return false;
+      if (pmFilter === "blocked" && !u.blocked) return false;
+      if (q && !u.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    const listEl = $("pm-users-list");
+    if (!listEl) return;
+    listEl.textContent = "";
+
+    if (!filtered.length) {
+      const empty = document.createElement("p");
+      empty.className = "pm-empty";
+      empty.textContent = "No hay usuarios con ese filtro.";
+      listEl.append(empty);
+      return;
+    }
+
+    filtered.forEach((u) => {
+      const card = document.createElement("article");
+      card.className = `pm-user-card${u.plan === "pro" ? " is-pro" : ""}${u.blocked ? " is-blocked" : ""}`;
+
+      const top = document.createElement("div");
+      top.className = "pm-user-top";
+      const idWrap = document.createElement("div");
+      idWrap.className = "pm-user-id";
+      const nameRow = document.createElement("div");
+      nameRow.className = "pm-user-name-row";
+      const nameStrong = document.createElement("strong");
+      nameStrong.textContent = u.name;
+      nameRow.append(nameStrong);
+      if (u.isCurrent) nameRow.append(makeTag("TÚ", "pm-tag-you"));
+      nameRow.append(makeTag(u.plan === "pro" ? "PRO" : "GRATIS", u.plan === "pro" ? "pm-tag-pro" : "pm-tag-free"));
+      if (u.blocked) nameRow.append(makeTag("BLOQUEADO", "pm-tag-blocked"));
+      if (u.jarvisOff) nameRow.append(makeTag("JARVIS OFF", "pm-tag-off"));
+      idWrap.append(nameRow);
+      top.append(idWrap);
+
+      if (!u.isCurrent) {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "pm-del-user";
+        delBtn.textContent = "×";
+        delBtn.setAttribute("aria-label", `Eliminar ${u.name}`);
+        delBtn.onclick = () => askPmConfirm(
+          "Eliminar usuario",
+          `¿Quitar a "${u.name}" del registro local?`,
+          () => deleteUserRecord(u.id)
+        );
+        top.append(delBtn);
+      }
+
+      const metrics = document.createElement("div");
+      metrics.className = "pm-user-metrics";
+      const mMem = document.createElement("div");
+      mMem.className = "pm-metric";
+      mMem.innerHTML = `<span>Memoria</span><strong>${u.memCount} · ${u.memKB} KB</strong>`;
+      const mEn = document.createElement("div");
+      mEn.className = "pm-metric";
+      mEn.innerHTML = `<span>Energía</span><strong>${u.energy}%</strong>`;
+      const mLv = document.createElement("div");
+      mLv.className = "pm-metric";
+      mLv.innerHTML = `<span>Nivel</span><strong>NVL ${u.level}</strong>`;
+      metrics.append(mMem, mEn, mLv);
+
+      const actions = document.createElement("div");
+      actions.className = "pm-user-actions";
+
+      const btnBlock = document.createElement("button");
+      btnBlock.type = "button";
+      btnBlock.className = `pm-ctrl-btn ${u.blocked ? "pm-ctrl-ok" : "pm-ctrl-danger"}`;
+      btnBlock.textContent = u.blocked ? "Desbloquear" : "Bloquear";
+      btnBlock.onclick = () => {
+        const applyBlock = () => {
+          updateUserRecord(u.id, (rec) => ({ ...rec, blocked: !rec.blocked }));
+          toast(u.blocked ? `${u.name} desbloqueado` : `${u.name} bloqueado`);
+        };
+        if (u.isCurrent && !u.blocked) {
+          askPmConfirm("Bloquear tu propio perfil", "¿Seguro que deseas marcar como bloqueado el usuario activo de este dispositivo?", applyBlock);
+        } else {
+          applyBlock();
+        }
+      };
+
+      const btnPower = document.createElement("button");
+      btnPower.type = "button";
+      btnPower.className = `pm-ctrl-btn ${u.jarvisOff ? "pm-ctrl-ok" : "pm-ctrl-danger"}`;
+      btnPower.textContent = u.jarvisOff ? "Encender JARVIS" : "Apagar JARVIS";
+      btnPower.onclick = () => {
+        const applyPower = () => {
+          updateUserRecord(u.id, (rec) => ({ ...rec, jarvisOff: !rec.jarvisOff }));
+          toast(u.jarvisOff ? `JARVIS encendido para ${u.name}` : `JARVIS apagado para ${u.name}`);
+        };
+        if (u.isCurrent && !u.jarvisOff) {
+          askPmConfirm("Apagar JARVIS", "¿Apagar las respuestas de JARVIS para este usuario activo?", applyPower);
+        } else {
+          applyPower();
+        }
+      };
+
+      const btnPlan = document.createElement("button");
+      btnPlan.type = "button";
+      btnPlan.className = `pm-ctrl-btn ${u.plan === "pro" ? "" : "pm-ctrl-pro"}`;
+      btnPlan.textContent = u.plan === "pro" ? "Pasar a Gratis" : "Dar PRO gratis";
+      btnPlan.onclick = () => {
+        updateUserRecord(u.id, (rec) => ({ ...rec, plan: rec.plan === "pro" ? "free" : "pro" }));
+        toast(u.plan === "pro" ? `${u.name} pasó a plan Gratis` : `${u.name} ahora tiene PRO gratis`);
+      };
+
+      const btnWipe = document.createElement("button");
+      btnWipe.type = "button";
+      btnWipe.className = "pm-ctrl-btn pm-ctrl-danger";
+      btnWipe.textContent = "Borrar memoria";
+      btnWipe.onclick = () => askPmConfirm(
+        "Borrar memoria",
+        u.isCurrent
+          ? `¿Borrar todos los recuerdos guardados de ${u.name} en este dispositivo?`
+          : `¿Reiniciar la memoria registrada de ${u.name} a 0?`,
+        () => clearUserMemory(u)
+      );
+
+      const stepper = document.createElement("div");
+      stepper.className = "pm-lvl-stepper";
+      const sLabel = document.createElement("span");
+      sLabel.textContent = "Cambiar nivel";
+      const sBtns = document.createElement("div");
+      sBtns.className = "pm-lvl-btns";
+      const minus = document.createElement("button");
+      minus.type = "button";
+      minus.textContent = "−";
+      minus.setAttribute("aria-label", `Bajar nivel de ${u.name}`);
+      minus.onclick = () => updateUserRecord(u.id, (rec) => ({ ...rec, level: Math.max(1, rec.level - 1) }));
+      const lvlNum = document.createElement("strong");
+      lvlNum.textContent = `NVL ${u.level}`;
+      const plus = document.createElement("button");
+      plus.type = "button";
+      plus.textContent = "+";
+      plus.setAttribute("aria-label", `Subir nivel de ${u.name}`);
+      plus.onclick = () => updateUserRecord(u.id, (rec) => ({ ...rec, level: Math.min(99, rec.level + 1) }));
+      sBtns.append(minus, lvlNum, plus);
+      stepper.append(sLabel, sBtns);
+
+      actions.append(btnBlock, btnPower, btnPlan, btnWipe, stepper);
+      card.append(top, metrics, actions);
+      listEl.append(card);
+    });
+  }
+
+  $("pm-btn-exit")?.addEventListener("click", closeMasterPanel);
+  $("pm-btn-lock-exit")?.addEventListener("click", closeMasterPanel);
+  $("pm-btn-change-pin")?.addEventListener("click", () => openPinGate("change-old"));
+
+  $("pm-btn-add-user")?.addEventListener("click", () => {
+    const form = $("pm-add-form");
+    if (!form) return;
+    form.hidden = !form.hidden;
+    if (!form.hidden) $("pm-add-name")?.focus();
+  });
+
+  $("pm-add-cancel")?.addEventListener("click", () => {
+    const form = $("pm-add-form");
+    if (form) form.hidden = true;
+  });
+
+  $("pm-add-save")?.addEventListener("click", () => {
+    const nameInput = $("pm-add-name");
+    const planInput = $("pm-add-plan");
+    const lvlInput = $("pm-add-level");
+    const name = (nameInput?.value || "").trim();
+    if (!name) {
+      toast("Escribe el nombre del usuario");
+      return;
+    }
+    const plan = planInput?.value === "pro" ? "pro" : "free";
+    const level = Math.max(1, Math.min(99, Number(lvlInput?.value) || 1));
+    const list = loadManagedUsers();
+    list.unshift({
+      id: `u-${Date.now().toString(36)}`,
+      name,
+      plan,
+      energy: 100,
+      level,
+      memCount: 0,
+      memKB: 0,
+      blocked: false,
+      jarvisOff: false
+    });
+    saveManagedUsers(list);
+    if (nameInput) nameInput.value = "";
+    if (lvlInput) lvlInput.value = "1";
+    const form = $("pm-add-form");
+    if (form) form.hidden = true;
+    renderMasterPanel();
+    toast(`Usuario "${name}" agregado`);
+  });
+
+  $("pm-search")?.addEventListener("input", (e) => {
+    pmSearch = e.target.value || "";
+    renderMasterPanel();
+  });
+
+  document.querySelectorAll("[data-pm-filter]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      pmFilter = chip.dataset.pmFilter || "all";
+      document.querySelectorAll("[data-pm-filter]").forEach((c) => {
+        c.classList.toggle("is-active", c === chip);
+      });
+      renderMasterPanel();
+    });
   });
 
   // Inicialización — abre en la Pantalla Principal (Reactor ARC Mark VII)
@@ -1383,6 +1724,6 @@
   goTo(location.hash && SCREENS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "reactor", true);
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("service-worker.js?v=5").catch(() => {});
+    navigator.serviceWorker.register("service-worker.js?v=6").catch(() => {});
   }
 })();
