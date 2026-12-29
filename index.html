@@ -1,11 +1,287 @@
-<!doctype html><html lang="es-NI"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000"><title>JARVIX PERFECTO</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="style.css"></head><body>
-<div id="carga"><div id="anim"><i></i></div><p>Encendiendo reactor...</p></div>
-<section id="bienvenida" hidden><h1>JARVIX</h1><p>Bienvenido. ¿Cómo se llama?</p><input id="nombre" maxlength="40" placeholder="Su nombre"><p class="suave">Idioma: Español (Nicaragua)</p><button id="entrar">Entrar</button></section>
-<section id="inicio" hidden><h1>JARVIX</h1><button id="perfil" aria-label="Panel y ajustes"><span class="cara"></span><span id="saludo"></span></button><div class="nucleo"><img class="grande" src="reactor.jpg" alt="Reactor"><div id="latido"></div></div><button id="mini" aria-label="Mini Reactor"><img src="mini.jpg" alt=""></button><p id="nota" role="status"></p>
-<nav><button data-v="chat" aria-label="Chat"><img src="chat.jpg" alt=""></button><button data-v="imagen" aria-label="Imagen"><img src="imagen.jpg" alt=""></button><button data-v="energia" aria-label="Energía"><img src="energia.jpg" alt=""></button></nav></section>
-<section id="ajustes" hidden><button class="volver">‹ Inicio</button><h2>Mi panel</h2><span class="cara foto"></span><p id="quien"></p><label class="caja">Cambiar mi foto<input id="foto" type="file" accept="image/*" hidden></label><h2>Ajustes</h2><button data-a="claro"></button><button data-a="letra"></button><button data-a="vibra"></button><button data-a="sonido"></button><button id="habla"></button><h2>Llave de Gemini</h2><input id="llave" type="password" placeholder="Pegue su llave"><button id="gllave">Guardar llave</button><p id="allave" role="status"></p><h2>Mi memoria</h2><button id="copia">Guardar copia</button><label class="caja">Restaurar copia<input id="volver-copia" type="file" accept=".json" hidden></label></section>
-<section id="permisos" hidden><h2>Permisos</h2><p class="suave">Toque cada uno. Puede cambiarlo después en Energía.</p><div id="lista"></div><button id="listo">Continuar</button></section>
-<section id="chat" hidden><button class="volver">‹ Inicio</button><h2>Chat</h2><div id="mensajes"></div><p id="aviso" role="status"></p><button id="permiso" hidden>🎙️ Dar permiso</button><p id="guia" class="caja" hidden></p><input id="texto" placeholder="Escriba aquí"><button id="enviar">Enviar</button><button id="hablar">🎤 Hablar</button></section>
-<section id="imagen" hidden><button class="volver">‹ Inicio</button><h2>Imagen</h2><input id="pedido" placeholder="¿Qué imagen quiere?"><button id="crear">Crear imagen</button><p id="aimg" role="status"></p><img id="obra" alt="Imagen creada" hidden></section>
-<section id="energia" hidden><button class="volver">‹ Inicio</button><h2>Energía</h2><p id="estado" class="caja"></p><p id="nivel"></p><div class="fila"><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button><button data-n="5">5</button></div><p id="pila" class="suave"></p><h2>Tareas de hoy</h2><input id="tarea" placeholder="Nueva tarea"><button id="agregar">Agregar tarea</button><div id="tareas"></div></section>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js"></script><script src="encendido.js"></script><script src="app.js"></script><script src="dia3.js"></script></body></html>
+<!doctype html>
+<html lang="es-NI">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#02050c">
+  <meta name="description" content="JARVIX — Asistente personal minimalista con reactor interactivo, chat inteligente, módulos, energía y calendario.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>JARVIX</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500&family=Outfit:wght@100;200;300;400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Fondo espacial cósmico con brillo azul suave (compartido en toda la app) -->
+  <div class="cosmos-bg" aria-hidden="true"></div>
+
+  <!-- Pantalla de encendido minimalista -->
+  <div id="carga">
+    <div class="carga-core">
+      <div id="anim"><i></i></div>
+    </div>
+    <p class="carga-brand">JARVIX</p>
+    <p class="carga-sub">Iniciando núcleo…</p>
+  </div>
+
+  <!-- Bienvenida -->
+  <section id="bienvenida" hidden>
+    <div class="vista-inner">
+      <p class="eyebrow">BIENVENIDO</p>
+      <h1 class="brand-wordmark brand-welcome">JARVIX</h1>
+      <p class="suave">¿Cómo desea que le llame?</p>
+      <input id="nombre" maxlength="40" placeholder="Su nombre" autocomplete="given-name">
+      <p class="suave mini-copy">Idioma: Español (Nicaragua)</p>
+      <button id="entrar" class="btn-primary">Continuar</button>
+    </div>
+  </section>
+
+  <!-- PANTALLA PRINCIPAL: 9:16, sin scroll, minimalista de lujo -->
+  <section id="inicio" hidden>
+    <canvas id="reactor-canvas" aria-hidden="true"></canvas>
+
+    <header class="brand-header">
+      <h1 class="brand-wordmark">JARVIX</h1>
+    </header>
+
+    <main class="reactor-stage">
+      <button id="reactor-trigger" type="button" aria-label="Reactor JARVIX. Toque para activar explosión de energía."></button>
+    </main>
+
+    <p id="saludo" class="greeting">A su servicio, Señor</p>
+
+    <nav class="dock" aria-label="Navegación principal">
+      <button data-v="chat" class="dock-btn" type="button" aria-label="Chat">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+        <span>CHAT</span>
+      </button>
+      <button data-v="modulos" class="dock-btn" type="button" aria-label="Módulos">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg>
+        <span>MÓDULOS</span>
+      </button>
+      <button data-v="energia" class="dock-btn" type="button" aria-label="Energía">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4.5 13.5h6.5L10 22l9.5-11.5H13z"/></svg>
+        <span>ENERGÍA</span>
+      </button>
+      <button data-v="calendario" class="dock-btn" type="button" aria-label="Calendario">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18"/></svg>
+        <span>CALENDARIO</span>
+      </button>
+    </nav>
+  </section>
+
+  <!-- MÓDULOS (reúne funciones existentes sin saturar la pantalla principal) -->
+  <section id="modulos" class="vista" hidden>
+    <div class="vista-bar">
+      <button class="volver" type="button">‹ Inicio</button>
+      <h2>Módulos</h2>
+      <span class="spacer"></span>
+    </div>
+
+    <div class="vista-scroll">
+      <button id="perfil" class="module-profile" type="button" aria-label="Panel y ajustes">
+        <span class="cara"></span>
+        <div class="module-meta">
+          <strong id="perfil-nombre">Mi panel</strong>
+          <small>Ajustes, voz, Gemini y memoria</small>
+        </div>
+        <span class="chev">›</span>
+      </button>
+
+      <div class="modules-grid">
+        <button id="mini" class="module-card" type="button" aria-label="Voz rápida">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>
+          <strong>Voz rápida</strong>
+          <small>Hablar con JARVIX</small>
+        </button>
+
+        <button class="module-card" type="button" data-go="imagen" aria-label="Estudio de imagen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          <strong>Imagen</strong>
+          <small>Crear con Gemini</small>
+        </button>
+
+        <button class="module-card" type="button" data-go="ajustes" aria-label="Ajustes del sistema">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 .99-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51.99H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <strong>Ajustes</strong>
+          <small>Tema, letra y llave</small>
+        </button>
+
+        <button class="module-card" type="button" data-go="calendario" aria-label="Agenda y calendario">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18"/></svg>
+          <strong>Agenda</strong>
+          <small>Eventos y tareas</small>
+        </button>
+      </div>
+
+      <p id="nota" role="status" class="suave"></p>
+    </div>
+  </section>
+
+  <!-- CALENDARIO -->
+  <section id="calendario" class="vista" hidden>
+    <div class="vista-bar">
+      <button class="volver" type="button">‹ Inicio</button>
+      <h2>Calendario</h2>
+      <span class="spacer"></span>
+    </div>
+
+    <div class="vista-scroll">
+      <div class="cal-header">
+        <button id="cal-prev" class="cal-nav" type="button" aria-label="Mes anterior">‹</button>
+        <p id="cal-titulo" class="cal-titulo"></p>
+        <button id="cal-next" class="cal-nav" type="button" aria-label="Mes siguiente">›</button>
+      </div>
+
+      <div class="cal-weekdays" aria-hidden="true">
+        <span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>
+      </div>
+      <div id="cal-grid" class="cal-grid"></div>
+
+      <div class="panel-card">
+        <p id="cal-sel-titulo" class="section-label">Hoy</p>
+        <div class="cal-form">
+          <input id="ev-titulo" placeholder="Nuevo evento">
+          <input id="ev-hora" type="time" aria-label="Hora del evento">
+          <button id="ev-agregar" class="btn-primary" type="button">Agregar</button>
+        </div>
+        <div id="cal-lista" class="cal-lista"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- AJUSTES Y PANEL -->
+  <section id="ajustes" class="vista" hidden>
+    <div class="vista-bar">
+      <button class="volver" type="button">‹ Inicio</button>
+      <h2>Mi panel</h2>
+      <span class="spacer"></span>
+    </div>
+
+    <div class="vista-scroll">
+      <div class="panel-card center-card">
+        <span class="cara foto"></span>
+        <p id="quien" class="perfil-titulo"></p>
+        <label class="caja action-label">Cambiar mi foto<input id="foto" type="file" accept="image/*" hidden></label>
+      </div>
+
+      <p class="section-label">Preferencias</p>
+      <div class="panel-group">
+        <button data-a="claro" type="button"></button>
+        <button data-a="letra" type="button"></button>
+        <button data-a="vibra" type="button"></button>
+        <button data-a="sonido" type="button"></button>
+        <button id="habla" type="button"></button>
+      </div>
+
+      <p class="section-label">Llave de Gemini</p>
+      <div class="panel-card">
+        <input id="llave" type="password" placeholder="Pegue su llave">
+        <button id="gllave" class="btn-primary" type="button">Guardar llave</button>
+        <p id="allave" class="suave" role="status"></p>
+      </div>
+
+      <p class="section-label">Mi memoria</p>
+      <div class="panel-group">
+        <button id="copia" type="button">Guardar copia</button>
+        <label class="caja action-label">Restaurar copia<input id="volver-copia" type="file" accept=".json" hidden></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- PERMISOS -->
+  <section id="permisos" class="vista" hidden>
+    <div class="vista-inner">
+      <p class="eyebrow">CONFIGURACIÓN INICIAL</p>
+      <h2>Permisos</h2>
+      <p class="suave">Toque cada uno. Puede cambiarlo después en Energía.</p>
+      <div id="lista" class="panel-group"></div>
+      <button id="listo" class="btn-primary" type="button">Continuar</button>
+    </div>
+  </section>
+
+  <!-- CHAT -->
+  <section id="chat" class="vista" hidden>
+    <div class="vista-bar">
+      <button class="volver" type="button">‹ Inicio</button>
+      <h2>Chat</h2>
+      <span class="spacer"></span>
+    </div>
+
+    <div id="mensajes" class="chat-feed"></div>
+
+    <div class="chat-composer">
+      <p id="aviso" role="status" class="suave"></p>
+      <button id="permiso" type="button" hidden>🎙️ Dar permiso</button>
+      <p id="guia" class="caja" hidden></p>
+      <input id="texto" placeholder="Escriba aquí">
+      <div class="fila">
+        <button id="enviar" class="btn-primary" type="button">Enviar</button>
+        <button id="hablar" type="button">Hablar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- IMAGEN -->
+  <section id="imagen" class="vista" hidden>
+    <div class="vista-bar">
+      <button class="volver" type="button">‹ Inicio</button>
+      <h2>Imagen</h2>
+      <span class="spacer"></span>
+    </div>
+
+    <div class="vista-scroll">
+      <div class="panel-card">
+        <input id="pedido" placeholder="¿Qué imagen quiere?">
+        <button id="crear" class="btn-primary" type="button">Crear imagen</button>
+        <p id="aimg" class="suave" role="status"></p>
+      </div>
+      <img id="obra" alt="Imagen creada" hidden>
+    </div>
+  </section>
+
+  <!-- ENERGÍA -->
+  <section id="energia" class="vista" hidden>
+    <div class="vista-bar">
+      <button class="volver" type="button">‹ Inicio</button>
+      <h2>Energía</h2>
+      <span class="spacer"></span>
+    </div>
+
+    <div class="vista-scroll">
+      <p id="estado" class="caja"></p>
+      <div class="panel-card">
+        <p id="nivel" class="nivel-titulo"></p>
+        <div class="fila energia-niveles">
+          <button data-n="1" type="button">1</button>
+          <button data-n="2" type="button">2</button>
+          <button data-n="3" type="button">3</button>
+          <button data-n="4" type="button">4</button>
+          <button data-n="5" type="button">5</button>
+        </div>
+        <p id="pila" class="suave"></p>
+      </div>
+
+      <p class="section-label">Tareas de hoy</p>
+      <div class="panel-card">
+        <input id="tarea" placeholder="Nueva tarea">
+        <button id="agregar" class="btn-primary" type="button">Agregar tarea</button>
+        <div id="tareas" class="tareas-lista"></div>
+      </div>
+
+      <p class="section-label">Permisos del sistema</p>
+      <div id="permisos-slot"></div>
+    </div>
+  </section>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js"></script>
+  <script src="encendido.js"></script>
+  <script src="app.js"></script>
+  <script src="dia3.js"></script>
+  <script src="reactor.js"></script>
+</body>
+</html>

@@ -56,7 +56,7 @@ const noOi=()=>{decir(`No le escuché bien, ${trato()}, repítame.`);hablar($("a
 const GUIA="Para activar el micrófono en Chrome (GitHub Pages):\n1. Abra su página https://…github.io\n2. Toque el ícono a la izquierda de la dirección\n3. Permisos → Micrófono → Permitir\n4. Si no sale: ⋮ → Configuración → Configuración de sitios → Micrófono → su página → Permitir\n5. En el teléfono: Ajustes → Apps → Chrome → Permisos → Micrófono\n6. Recargue la página.\nMientras tanto puede escribirme.";
 function sinPermiso(){decir(`Falta el permiso del micrófono, ${trato()}.`);$("permiso").hidden=false;$("guia").hidden=false;$("guia").textContent=GUIA;}
 const conPermiso=()=>{$("permiso").hidden=true;$("guia").hidden=true;};
-const boton=escuchando=>$("hablar").textContent=escuchando?"Escuchando... toque al terminar":"🎤 Hablar";
+const boton=escuchando=>$("hablar").textContent=escuchando?"Escuchando… toque al terminar":"Hablar";
 $("permiso").onclick=async()=>{try{(await navigator.mediaDevices.getUserMedia({audio:true})).getTracks().forEach(x=>x.stop());guardar("micro","si");conPermiso();decir("Micrófono listo. Toque Hablar.");}catch(e){sinPermiso();}};
 async function escuchar(){
  if(oido)return oido.stop();if(grab)return grab.stop();if(abriendo||ocupado)return;window.speechSynthesis?.cancel();
