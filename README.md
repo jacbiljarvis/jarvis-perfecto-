@@ -7,7 +7,7 @@ App web móvil / PWA futurista estilo **Iron Man**, nivel película: fondo negro
 
 ---
 
-## Capturas actuales (390×844)
+## Capturas del diseño base (390×844)
 
 | Pantalla 3 — Módulos | Pantalla 2 — Calendario | Pantalla 1 — Mi Panel |
 | :---: | :---: | :---: |
@@ -19,23 +19,28 @@ App web móvil / PWA futurista estilo **Iron Man**, nivel película: fondo negro
 
 ---
 
-## Qué ya está hecho
+## Frontend y funciones
 
-- **Sistema visual Iron Man (`style.css`)**: Fondo `#000000`, neón azul `#00D4FF` y dorado `#FFD700`, cristal holográfico (`backdrop-filter`), tipografías `Orbitron`, `Cinzel`, `Rajdhani` e `Inter`, responsive móvil `390×844`.
-- **Motor 3D y partículas (`reactor.js`)**: Canvas de partículas flotantes azul/oro con red neural, ondas de pulso interactivas y reactor **ARC MK VII** con inclinación 3D sutil.
-- **Pantalla 3 — Módulos (`#modulos`)**: Saludo `Jacbil, Buenas noches.`, Reactor MK VII arriba a la derecha, stats `Energía 87%`, `Sistema Óptimo`, `Seguro Activo`, y cuadrícula **2×2 con solo 4 módulos** en cristal con borde dorado: **Chat**, **Calendario**, **Energía** y **Ajustes** (sin Voz rápida ni Imagen).
-- **Pantalla 2 — Calendario (`#calendario`)**: `DICIEMBRE 2026`, día `29` brillando con anillo dorado + halo azul + etiqueta `HOY`, sección `Martes 29 de diciembre · Sin eventos · No tienes nada programado`, formulario `Nuevo evento` (Título, Fecha, Hora, Descripción opcional) y botón azul neón `Agregar` con persistencia en `localStorage`.
-- **Pantalla 1 — Mi Panel (`#panel`)**: Header `J.A.R.V.I.S. / JUST A RATHER VERY INTELLIGENT SYSTEM`, avatar central gigante con letra **J dorada en 3D** rodeada de anillos flotantes azul y oro, nombre `Jacbil`, stats `128 Memorias`, `12 Proyectos`, `Nivel 7 Premium`, barra de XP (`70% · 2,450 / 3,500 XP` inicial que sube dinámicamente con eventos/chat/memorias), y los 4 botones de cristal con borde neón: **Cambiar mi foto**, **Modo Oscuro** (switch funcional), **Llave de Gemini** y **Mi Memoria**.
-- **Barra inferior flotante (`Pregunta a JARVIS...`)**: Píldora gigante con doble borde neón azul y oro, micrófono luminoso a la izquierda (Web Speech API) y botón circular de enviar brillante a la derecha.
-- **Chat y Energía integrados (`app.js`)**: Respuestas locales inteligentes + integración con Gemini API (si se configura API Key), diagnóstico de energía y lista de tareas.
-- **PWA (`manifest.json`, `service-worker.js`)**: Actualizado con branding `J.A.R.V.I.S.`, fondo `#000000` y nueva versión de caché `jarvis-hud-v1`.
+- **Viewport móvil**: interfaz responsive con fondo negro, azul neón y oro, conservando el reactor 3D, partículas, avatar y PWA preexistentes.
+- **Siete pestañas**: Inicio, JARVIS, Recordatorios, Contactos, Chats, Mensajes y Enviar.
+- **Worker + D1**: recordatorios y contactos CRUD; listado de chats y mensajes; el formulario Enviar registra el mensaje saliente en D1.
+- **JARVIS**: las preguntas pasan a `/api/assistant` cuando se configura el Worker. Memorias persistentes con retención de 180 días si la tabla opcional `memories` fue creada.
+- **Panel Maestro**: se abre con cinco toques en la J del avatar de Mi Panel y PIN de 4–6 dígitos; conserva gráficos y mapa del diseño existente.
+- **Conexión**: la URL predeterminada es `https://jarvix-worker.jtsolucionesni.workers.dev`. La `ADMIN_KEY` solo se guarda en el almacenamiento local del navegador, nunca en el código ni en el ZIP.
 
----
+## Configuración
 
-## Qué falta (próximos pasos antes del paso 6)
+1. En Cloudflare, configura `ADMIN_KEY` como secret del Worker (`wrangler secret put ADMIN_KEY`) y comprueba el binding D1 `DB` para `jarvix-db`.
+2. Ejecuta `schema.sql` en D1 para crear las tablas base y la tabla `memories` de retención semestral.
+3. Abre la app y pulsa **Configurar conexión segura**; pega la `ADMIN_KEY` y usa **Guardar y probar**.
+4. No publiques ni compartas esa clave. Para volver a quitarla de este navegador, usa **Desconectar**.
 
-- [ ] **Pulir ajuste vertical en Pantalla 1 (Mi Panel)** para que el encabezado, el avatar `J` 3D, stats, barra de XP y los 4 botones entren completos en `390×844` sin necesidad de hacer scroll.
-- [ ] **Pulir padding inferior en Pantalla 2 (Calendario)** para que el formulario completo sea aún más cómodo de visualizar sin superponerse con la barra flotante al hacer scroll inicial.
-- [ ] **Refinar el `J` 3D en `Cinzel`** (quitar el ligero desplazamiento en `text-shadow` / mejorar reflejo metálico del dorado) y verificar el texto de `JACBIL` en la parte superior.
-- [ ] **Verificar visualmente las pantallas de Chat, Energía y Tema Claro (`Modo Oscuro` desactivado)** en `390×844`.
-- [ ] **Mejorar detalles cinematográficos finales** (micro-destellos, estado de escucha del micrófono y verificación final de consola sin errores).
+`wrangler.toml` conserva el marcador `REEMPLAZA_CON_TU_DATABASE_ID`: antes de desplegar con Wrangler, coloca el ID real de D1. No hace falta redeplegar si el Worker indicado ya está publicado y configurado.
+
+**Límite de envío:** el Worker actual no integra proveedor de WhatsApp/SMS. La pestaña Enviar registra el mensaje en `messages` con dirección `out`; no afirma que el destinatario lo haya recibido.
+
+## Archivos de entrega
+
+- `worker.js`: Worker Cloudflare con rutas CRM, asistente, memoria y estadísticas.
+- `jarvis-perfecto-frontend.zip`: copia empaquetada del repositorio con esta interfaz y documentación.
+- `README.md`: configuración, alcance y límites de la integración.

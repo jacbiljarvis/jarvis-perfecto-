@@ -3042,6 +3042,214 @@ body.theme-light .hud-modal {
   display: none !important;
 }
 
+/* CRM JARVIX: navegación y pantallas optimizadas para el viewport móvil. */
+.rx-bottom-nav {
+  display: none !important;
+}
+
+.hud-nav {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  margin-top: 6px;
+  padding-top: 5px;
+}
+
+.hud-nav-btn {
+  min-width: 0;
+  gap: 3px;
+  padding: 5px 0 2px;
+  font-size: clamp(6px, 1.65vw, 7px);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.hud-nav-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.hud-nav-btn.is-active {
+  color: var(--gold);
+  text-shadow: 0 0 10px rgba(255, 215, 0, 0.62);
+}
+
+.bottom-chrome {
+  padding-top: 6px;
+}
+
+.api-open-btn {
+  width: 100%;
+  min-height: 40px;
+  border-radius: 12px;
+  font-family: var(--font-hud);
+  font-weight: 700;
+}
+
+.data-form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.data-form label {
+  margin-top: 3px;
+  color: var(--cyan);
+  font: 600 10px var(--font-hud);
+  letter-spacing: 0.1em;
+}
+
+.data-form input,
+.data-form select,
+.data-form textarea,
+.data-toolbar input,
+.data-select {
+  width: 100%;
+  min-height: 43px;
+  padding: 10px 12px;
+  color: var(--text);
+  background: rgba(0, 8, 18, 0.84);
+  border: 1px solid rgba(0, 212, 255, 0.42);
+  border-radius: 11px;
+  outline: none;
+  font: 400 14px var(--font-body);
+}
+
+.data-form textarea {
+  resize: vertical;
+  min-height: 105px;
+}
+
+.data-form input:focus,
+.data-form select:focus,
+.data-form textarea:focus,
+.data-toolbar input:focus,
+.data-select:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 12px rgba(0, 212, 255, 0.24);
+}
+
+.data-form .btn-neon-blue {
+  min-height: 44px;
+  margin-top: 4px;
+}
+
+.data-toolbar {
+  display: flex;
+  gap: 8px;
+}
+
+.data-status {
+  min-height: 18px;
+  margin: 0;
+  color: var(--cyan);
+  font: 600 11px var(--font-hud);
+}
+
+.data-status.is-error {
+  color: #ff9a9a;
+}
+
+.data-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-bottom: 4px;
+}
+
+.data-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(0, 212, 255, 0.34);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(0, 212, 255, 0.09), rgba(4, 12, 24, 0.9) 54%, rgba(255, 215, 0, 0.05));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 13px rgba(0, 212, 255, 0.08);
+}
+
+.data-card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.data-card-copy strong {
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.data-card-copy small {
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.data-card-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.data-action {
+  min-height: 30px;
+  padding: 5px 8px;
+  color: var(--cyan);
+  border: 1px solid rgba(0, 212, 255, 0.42);
+  border-radius: 8px;
+  font: 600 10px var(--font-hud);
+  white-space: nowrap;
+}
+
+.data-action.is-danger {
+  color: #ffaaaa;
+  border-color: rgba(255, 100, 100, 0.44);
+}
+
+.data-note {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+body.theme-light .data-form input,
+body.theme-light .data-form select,
+body.theme-light .data-form textarea,
+body.theme-light .data-toolbar input,
+body.theme-light .data-select {
+  color: #061829;
+  background: rgba(255, 255, 255, 0.94);
+}
+
+body.theme-light .data-card {
+  background: rgba(255, 255, 255, 0.86);
+}
+
+@media (max-width: 360px) {
+  .hud-nav-btn { font-size: 7px; }
+  .hud-nav-btn svg { width: 16px; height: 16px; }
+  .data-card { padding: 10px; }
+  .data-action { padding: 4px 6px; font-size: 9px; }
+}
+
 .panel-status-notice {
   padding: 8px 12px;
   border-radius: 12px;

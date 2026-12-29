@@ -2,6 +2,27 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const KEY_PREFIX = "jp_";
+  const DEFAULT_API_URL = "https://jarvix-worker.jtsolucionesni.workers.dev";
+
+  function getApiUrl() {
+    return (read("api_url", DEFAULT_API_URL) || DEFAULT_API_URL).replace(/\/+$/, "");
+  }
+
+  async function apiRequest(path, options = {}) {
+    const key = (read("api_key", "") || "").trim();
+    if (!key) throw new Error("Conecta JARVIX desde Inicio → Configurar conexión segura.");
+    const response = await fetch(`${getApiUrl()}${path}`, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${key}`,
+        ...(options.headers || {})
+      }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `Worker respondió ${response.status}.`);
+    return data;
+  }
 
   const read = (k, fallback = null) => {
     try {
@@ -113,8 +134,8 @@
   }
 
   // Navegación entre pantallas
-  const SCREENS = ["reactor", "modulos", "calendario", "panel", "chat", "energia"];
-  let currentScreen = "reactor";
+  const SCREENS = ["reactor", "modulos", "calendario", "panel", "chat", "energia", "recordatorios", "contactos", "chats", "mensajes", "enviar"];
+  let currentScreen = "modulos";
 
   function goTo(id, silent = false) {
     if (!SCREENS.includes(id)) return;
@@ -146,6 +167,11 @@
     if (id === "energia") renderEnergy();
     if (id === "chat") renderChat();
     if (id === "panel") syncPanelStats();
+    if (id === "recordatorios") renderRemoteReminders();
+    if (id === "contactos") renderRemoteContacts();
+    if (id === "chats") renderRemoteChats();
+    if (id === "mensajes") renderRemoteMessages();
+    if (id === "enviar") renderSendContacts();
     if (id !== "panel") resetSecretTap();
 
     if (!silent) {
@@ -246,7 +272,10 @@
     const gemSub = $("gemini-sub");
     if (gemSub) gemSub.textContent = hasKey ? "API Key conectada ✓" : "Configura tu API Key";
     const chatTag = $("chat-mode-tag");
-    if (chatTag) chatTag.textContent = hasKey ? "GEMINI AI CONECTADO EN LÍNEA" : "NÚCLEO INTELIGENTE LOCAL";
+    const hasWorker = Boolean((read("api_key", "") || "").trim());
+    if (chatTag) chatTag.textContent = hasWorker
+      ? "JARVIX · MEMORIA DE 6 MESES"
+      : hasKey ? "GEMINI AI CONECTADO EN LÍNEA" : "NÚCLEO INTELIGENTE LOCAL";
 
     const lvlVal = Math.max(1, Math.min(99, Number(read("nivel", "7")) || 7));
     const lvlEl = $("panel-level-val");
@@ -325,6 +354,11 @@
     }
     if (id === "modal-memoria") renderMemories();
     if (id === "modal-ajustes") syncPrefsUI();
+    if (id === "modal-api") {
+      if ($("api-url-input")) $("api-url-input").value = getApiUrl();
+      if ($("api-key-input")) $("api-key-input").value = read("api_key", "") || "";
+      if ($("api-modal-status")) $("api-modal-status").textContent = "";
+    }
   }
 
   function closeAllModals() {
@@ -418,7 +452,7 @@
   $("btn-export-backup")?.addEventListener("click", () => {
     const dump = {};
     Object.keys(localStorage)
-      .filter((k) => k.startsWith(KEY_PREFIX) && k !== "jp_llave")
+      .filter((k) => k.startsWith(KEY_PREFIX) && k !== "jp_llave" && k !== "jp_api_key")
       .forEach((k) => { dump[k] = localStorage.getItem(k); });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(dump, null, 2)], { type: "application/json" }));
@@ -822,6 +856,26 @@
 
     if (statusEl) statusEl.textContent = "Procesando en núcleo J.A.R.V.I.S...";
 
+    if ((read("api_key", "") || "").trim()) {
+      try {
+        const data = await apiRequest("/api/assistant", {
+          method: "POST",
+          body: JSON.stringify({ prompt })
+        });
+        const reply = data.reply || "JARVIX procesó tu consulta.";
+        pushChat("model", reply);
+        if (statusEl) statusEl.textContent = `JARVIX · memoria de ${data.memory_days || 180} días`;
+        speakText(reply);
+        addXP(10);
+        return;
+      } catch (error) {
+        pushChat("model", `No pude conectar con JARVIX: ${error.message}`);
+        if (statusEl) statusEl.textContent = "Error al conectar con el Worker";
+        toast(error.message);
+        return;
+      }
+    }
+
     const apiKey = (read("llave", "") || "").trim();
     let reply = "";
 
@@ -877,6 +931,257 @@
     writeJSON("chats", []);
     renderChat();
     toast("Historial de chat reiniciado");
+  });
+
+  // CRM JARVIX remoto (Cloudflare Worker + D1)
+  let remoteContacts = [];
+  const setRemoteStatus = (id, message, isError = false) => {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = message;
+    el.classList.toggle("is-error", isError);
+  };
+
+  function makeRemoteCard(title, detail, actions = []) {
+    const card = document.createElement("article");
+    card.className = "data-card";
+    const copy = document.createElement("div");
+    copy.className = "data-card-copy";
+    const strong = document.createElement("strong");
+    strong.textContent = title;
+    const small = document.createElement("small");
+    small.textContent = detail;
+    copy.append(strong, small);
+    card.append(copy);
+    if (actions.length) {
+      const tools = document.createElement("div");
+      tools.className = "data-card-actions";
+      actions.forEach(({ label, onClick, danger = false }) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = danger ? "data-action is-danger" : "data-action";
+        button.textContent = label;
+        button.addEventListener("click", onClick);
+        tools.append(button);
+      });
+      card.append(tools);
+    }
+    return card;
+  }
+
+  function syncContactOptions() {
+    ["messages-contact", "send-contact"].forEach((id) => {
+      const select = $(id);
+      if (!select) return;
+      const previous = select.value;
+      const firstText = id === "send-contact" ? "Selecciona un contacto" : "Todos los contactos";
+      select.replaceChildren(new Option(firstText, ""));
+      remoteContacts.forEach((contact) => select.add(new Option(`${contact.name} · ${contact.phone}`, String(contact.id))));
+      if ([...select.options].some((option) => option.value === previous)) select.value = previous;
+    });
+  }
+
+  async function loadRemoteContacts(query = "") {
+    const data = await apiRequest(`/api/contacts${query ? `?q=${encodeURIComponent(query)}` : ""}`);
+    remoteContacts = data.contacts || [];
+    syncContactOptions();
+    return remoteContacts;
+  }
+
+  async function renderRemoteReminders() {
+    const list = $("reminders-list");
+    if (!list) return;
+    list.replaceChildren();
+    setRemoteStatus("reminders-status", "Sincronizando con D1…");
+    try {
+      const data = await apiRequest("/api/reminders");
+      const reminders = data.reminders || [];
+      setRemoteStatus("reminders-status", `${reminders.filter((item) => !item.done).length} pendientes · ${reminders.length} en total`);
+      if (!reminders.length) {
+        list.append(makeRemoteCard("Sin recordatorios", "Agrega un recordatorio para comenzar."));
+        return;
+      }
+      reminders.forEach((item) => {
+        const detail = [item.due_at, Number(item.done) ? "Completado" : "Pendiente"].filter(Boolean).join(" · ");
+        list.append(makeRemoteCard(item.title, detail, [
+          { label: Number(item.done) ? "Reabrir" : "Completar", onClick: async () => {
+            try {
+              await apiRequest(`/api/reminders/${item.id}`, { method: "PUT", body: JSON.stringify({ done: !Number(item.done) }) });
+              await renderRemoteReminders();
+            } catch (error) { setRemoteStatus("reminders-status", error.message, true); }
+          } },
+          { label: "Eliminar", danger: true, onClick: async () => {
+            try {
+              await apiRequest(`/api/reminders/${item.id}`, { method: "DELETE" });
+              await renderRemoteReminders();
+              toast("Recordatorio eliminado");
+            } catch (error) { setRemoteStatus("reminders-status", error.message, true); }
+          } }
+        ]));
+      });
+    } catch (error) {
+      setRemoteStatus("reminders-status", error.message, true);
+    }
+  }
+
+  async function renderRemoteContacts() {
+    const list = $("contacts-list");
+    if (!list) return;
+    list.replaceChildren();
+    setRemoteStatus("contacts-status", "Sincronizando con D1…");
+    try {
+      const query = $("contact-search")?.value.trim() || "";
+      const contacts = await loadRemoteContacts(query);
+      setRemoteStatus("contacts-status", `${contacts.length} contacto${contacts.length === 1 ? "" : "s"}`);
+      if (!contacts.length) {
+        list.append(makeRemoteCard("Agenda vacía", "Guarda un contacto con nombre y teléfono."));
+        return;
+      }
+      contacts.forEach((contact) => list.append(makeRemoteCard(contact.name, `${contact.phone}${contact.notes ? ` · ${contact.notes}` : ""}`, [
+        { label: "Chat", onClick: () => { goTo("mensajes"); if ($("messages-contact")) $("messages-contact").value = String(contact.id); renderRemoteMessages(); } },
+        { label: "Enviar", onClick: () => { goTo("enviar"); if ($("send-contact")) $("send-contact").value = String(contact.id); } }
+      ])));
+    } catch (error) {
+      setRemoteStatus("contacts-status", error.message, true);
+    }
+  }
+
+  async function renderRemoteChats() {
+    const list = $("chats-list");
+    if (!list) return;
+    list.replaceChildren();
+    setRemoteStatus("chats-status", "Sincronizando con D1…");
+    try {
+      const data = await apiRequest("/api/chats");
+      const chats = data.chats || [];
+      setRemoteStatus("chats-status", `${chats.length} conversación${chats.length === 1 ? "" : "es"}`);
+      if (!chats.length) {
+        list.append(makeRemoteCard("Aún no hay chats", "Los chats se crean al guardar o recibir mensajes."));
+        return;
+      }
+      chats.forEach((chat) => list.append(makeRemoteCard(chat.name, chat.last_message || "Sin mensajes todavía", [
+        { label: "Ver mensajes", onClick: () => {
+          goTo("mensajes");
+          if ($("messages-contact")) $("messages-contact").value = String(chat.contact_id);
+          renderRemoteMessages();
+        } },
+        { label: "Responder", onClick: () => { goTo("enviar"); if ($("send-contact")) $("send-contact").value = String(chat.contact_id); } }
+      ])));
+    } catch (error) {
+      setRemoteStatus("chats-status", error.message, true);
+    }
+  }
+
+  async function renderRemoteMessages() {
+    const list = $("messages-list");
+    if (!list) return;
+    list.replaceChildren();
+    setRemoteStatus("messages-status", "Cargando mensajes…");
+    try {
+      await loadRemoteContacts();
+      const contactId = $("messages-contact")?.value || "";
+      const data = await apiRequest(`/api/messages${contactId ? `?contact_id=${encodeURIComponent(contactId)}` : ""}`);
+      const messages = (data.messages || []).slice().reverse();
+      setRemoteStatus("messages-status", `${messages.length} mensaje${messages.length === 1 ? "" : "s"}`);
+      if (!messages.length) {
+        list.append(makeRemoteCard("Sin mensajes", "Los mensajes registrados aparecerán aquí."));
+        return;
+      }
+      messages.forEach((message) => {
+        const person = message.contact_name || remoteContacts.find((contact) => String(contact.id) === String(contactId))?.name || "Contacto";
+        const kind = message.direction === "out" ? "Enviado" : "Recibido";
+        const date = message.created_at ? new Date(`${message.created_at.replace(" ", "T")}Z`).toLocaleString("es-NI", { dateStyle: "short", timeStyle: "short" }) : "";
+        list.append(makeRemoteCard(`${person} · ${kind}`, `${message.body}${date ? ` · ${date}` : ""}`));
+      });
+    } catch (error) {
+      setRemoteStatus("messages-status", error.message, true);
+    }
+  }
+
+  async function renderSendContacts() {
+    try {
+      await loadRemoteContacts();
+      setRemoteStatus("send-status", remoteContacts.length ? "Selecciona un destinatario para guardar el mensaje." : "Agrega un contacto antes de enviar.");
+    } catch (error) {
+      setRemoteStatus("send-status", error.message, true);
+    }
+  }
+
+  $("reminder-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const title = $("reminder-title")?.value.trim() || "";
+    const dueAt = $("reminder-due")?.value || "";
+    if (!title) return;
+    try {
+      await apiRequest("/api/reminders", { method: "POST", body: JSON.stringify({ title, due_at: dueAt }) });
+      $("reminder-form").reset();
+      await renderRemoteReminders();
+      toast("Recordatorio guardado en D1");
+    } catch (error) { setRemoteStatus("reminders-status", error.message, true); }
+  });
+
+  $("contact-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const name = $("contact-name")?.value.trim() || "";
+    const phone = $("contact-phone")?.value.trim() || "";
+    const notes = $("contact-notes")?.value.trim() || "";
+    try {
+      await apiRequest("/api/contacts", { method: "POST", body: JSON.stringify({ name, phone, notes }) });
+      $("contact-form").reset();
+      await renderRemoteContacts();
+      toast("Contacto guardado en D1");
+    } catch (error) { setRemoteStatus("contacts-status", error.message, true); }
+  });
+
+  $("contact-search")?.addEventListener("input", () => renderRemoteContacts());
+  $("messages-contact")?.addEventListener("change", renderRemoteMessages);
+  $("chats-refresh")?.addEventListener("click", renderRemoteChats);
+
+  $("send-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const contactId = Number($("send-contact")?.value || 0);
+    const body = $("send-body")?.value.trim() || "";
+    if (!contactId || !body) return;
+    try {
+      await apiRequest("/api/messages", { method: "POST", body: JSON.stringify({ contact_id: contactId, body, direction: "out" }) });
+      $("send-body").value = "";
+      setRemoteStatus("send-status", "Mensaje registrado en JARVIX/D1 como saliente; no se envió por WhatsApp/SMS.");
+      toast("Mensaje registrado");
+    } catch (error) { setRemoteStatus("send-status", error.message, true); }
+  });
+
+  $("api-connect")?.addEventListener("click", async () => {
+    const url = ($("api-url-input")?.value || DEFAULT_API_URL).trim().replace(/\/+$/, "");
+    const key = ($("api-key-input")?.value || "").trim();
+    if (!/^https:\/\/[^/]+$/i.test(url) || !key) {
+      setRemoteStatus("api-modal-status", "Introduce una URL HTTPS válida y la ADMIN_KEY.", true);
+      return;
+    }
+    write("api_url", url);
+    write("api_key", key);
+    setRemoteStatus("api-modal-status", "Verificando credenciales y Worker…");
+    try {
+      const dashboard = await apiRequest("/api/dashboard");
+      setRemoteStatus("api-modal-status", `Conectado · ${dashboard.contacts_count} contactos · memoria ${dashboard.memory_retention_days} días.`);
+      if ($("home-connection-status")) $("home-connection-status").textContent = `JARVIX conectado · ${dashboard.contacts_count} contactos · D1`;
+      toast("Conexión JARVIX verificada");
+      setTimeout(() => closeAllModals(), 450);
+      if (currentScreen === "recordatorios") renderRemoteReminders();
+      if (currentScreen === "contactos") renderRemoteContacts();
+      if (currentScreen === "chats") renderRemoteChats();
+      if (currentScreen === "mensajes") renderRemoteMessages();
+      if (currentScreen === "enviar") renderSendContacts();
+    } catch (error) {
+      write("api_key", "");
+      setRemoteStatus("api-modal-status", error.message, true);
+    }
+  });
+
+  $("api-disconnect")?.addEventListener("click", () => {
+    write("api_key", "");
+    if ($("api-key-input")) $("api-key-input").value = "";
+    if ($("home-connection-status")) $("home-connection-status").textContent = "Worker desconectado · los datos siguen en D1";
+    setRemoteStatus("api-modal-status", "Clave borrada de este dispositivo.");
   });
 
   // Micrófono (Web Speech API)
@@ -1196,7 +1501,7 @@
     if (pinMode === "setup-1") {
       if (title) title.textContent = "Configurar PIN Maestro";
       if (sub) sub.textContent = "Crea tu PIN secreto (4 a 6 dígitos)";
-      if (hint) hint.textContent = "Se guarda cifrado en este dispositivo";
+      if (hint) hint.textContent = "Se guarda como hash en este dispositivo";
     } else if (pinMode === "setup-2") {
       if (title) title.textContent = "Confirmar PIN Maestro";
       if (sub) sub.textContent = "Vuelve a escribir el mismo PIN";
@@ -1877,15 +2182,26 @@
     });
   });
 
-  // Inicialización — abre en la Pantalla Principal (Reactor ARC Mark VII)
+  // Inicialización — abre en Inicio y conserva el reactor como pantalla legacy.
   syncUserIdentity();
   applyTheme();
   syncPanelStats();
   renderCalendar();
   renderChat();
-  goTo(location.hash && SCREENS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "reactor", true);
+  goTo(location.hash && SCREENS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "modulos", true);
+
+  if ((read("api_key", "") || "").trim()) {
+    if ($("home-connection-status")) $("home-connection-status").textContent = "Verificando conexión JARVIX…";
+    apiRequest("/api/dashboard")
+      .then((dashboard) => {
+        if ($("home-connection-status")) $("home-connection-status").textContent = `JARVIX conectado · ${dashboard.contacts_count} contactos · D1`;
+      })
+      .catch((error) => {
+        if ($("home-connection-status")) $("home-connection-status").textContent = `Error JARVIX: ${error.message}`;
+      });
+  }
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("service-worker.js?v=7").catch(() => {});
+    navigator.serviceWorker.register("service-worker.js?v=8").catch(() => {});
   }
 })();
