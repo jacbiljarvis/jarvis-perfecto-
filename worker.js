@@ -62,6 +62,35 @@ async function readJson(request) {
   }
 }
 
+function getApiKey(env) {
+  const keys = [
+    ...String(env.GEMINI_API_KEY || "").split(","),
+    ...Array.from({ length: 5 }, (_, index) => env[`GEMINI_API_KEY_${index + 1}`] || ""),
+  ]
+    .map((key) => String(key).trim())
+    .filter(Boolean);
+  return [...new Set(keys)];
+}
+
+async function fetchGemini(apiKeys, body) {
+  let response;
+  for (const apiKey of apiKeys) {
+    response = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body: JSON.stringify(body),
+      }
+    );
+    if (response.status !== 401 && response.status !== 429) return response;
+  }
+  return response;
+}
+
 // ---------- Safe D1 Helpers ----------
 async function hasMemoriesTable(env) {
   try {
@@ -607,29 +636,20 @@ async function handleAssistant(request, env) {
   if (wantsReply) {
     action = "sugerencia";
     const latest = recentIncoming[0];
-    if (env.GEMINI_API_KEY) {
+    const apiKeys = getApiKey(env);
+    if (apiKeys.length) {
       try {
         const ctxMsg = latest
           ? `Último mensaje recibido de ${latest.contact_name} (${latest.phone}): "${latest.body}".`
           : "No hay mensajes entrantes aún; usa el texto del usuario.";
-        const gemRes = await fetch(
-          "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": env.GEMINI_API_KEY,
-            },
-            body: JSON.stringify({
-              systemInstruction: {
-                parts: [{
-                  text: "Eres JARVIS, asistente personal de Jacbil. Redacta UNA sola respuesta profesional, cálida y breve en español listo para enviar al cliente. Sin saludos innecesarios ni explicaciones largas."
-                }]
-              },
-              contents: [{ role: "user", parts: [{ text: `${ctxMsg}\nInstrucción de Jacbil: ${prompt}` }] }],
-            }),
-          }
-        );
+        const gemRes = await fetchGemini(apiKeys, {
+          systemInstruction: {
+            parts: [{
+              text: "Eres JARVIS, asistente personal de Jacbil. Redacta UNA sola respuesta profesional, cálida y breve en español listo para enviar al cliente. Sin saludos innecesarios ni explicaciones largas."
+            }]
+          },
+          contents: [{ role: "user", parts: [{ text: `${ctxMsg}\nInstrucción de Jacbil: ${prompt}` }] }],
+        });
         if (gemRes.ok) {
           const data = await gemRes.json();
           const txt = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim();
@@ -653,28 +673,19 @@ async function handleAssistant(request, env) {
   }
 
   // Consulta general con memoria JARVIX (+ Gemini opcional)
-  if (env.GEMINI_API_KEY) {
+  const apiKeys = getApiKey(env);
+  if (apiKeys.length) {
     try {
       const memCtx = recentMemories.map((m) => `- [${m.kind}] ${m.content}`).join("\n") || "Sin recuerdos aún.";
       const remCtx = pendingReminders.map((r) => `- ${r.title}${r.due_at ? ` (${r.due_at})` : ""}`).join("\n") || "Ninguno.";
-      const gemRes = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": env.GEMINI_API_KEY,
-          },
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{
-                text: `Eres JARVIS, asistente personal y CRM privado de Jacbil. Responde en UN solo mensaje corto, elegante y claro en español. Tienes 3 funciones clave: 1) Recordar cosas, 2) Sugerir respuestas a mensajes, 3) Agendar clientes. Memoria JARVIX (6 meses):\n${memCtx}\nRecordatorios pendientes:\n${remCtx}\nContactos recientes: ${contactsList.length}.`
-              }]
-            },
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-          }),
-        }
-      );
+      const gemRes = await fetchGemini(apiKeys, {
+        systemInstruction: {
+          parts: [{
+            text: `Eres JARVIS, asistente personal y CRM privado de Jacbil. Responde en UN solo mensaje corto, elegante y claro en español. Tienes 3 funciones clave: 1) Recordar cosas, 2) Sugerir respuestas a mensajes, 3) Agendar clientes. Memoria JARVIX (6 meses):\n${memCtx}\nRecordatorios pendientes:\n${remCtx}\nContactos recientes: ${contactsList.length}.`
+          }]
+        },
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+      });
       if (gemRes.ok) {
         const data = await gemRes.json();
         const txt = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim();
