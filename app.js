@@ -130,6 +130,9 @@
     const coreNav = $("btn-core-pulse");
     if (coreNav) coreNav.classList.toggle("is-active", id === "reactor");
 
+    const shell = $("app-shell");
+    if (shell) shell.classList.toggle("is-reactor-mode", id === "reactor");
+
     const viewport = $("screen-viewport");
     if (viewport) {
       viewport.scrollTop = 0;
@@ -155,8 +158,8 @@
       const target = el.dataset.go;
       if (target === "reactor" && currentScreen === "reactor") {
         window.jarvisFX?.bigPulse?.();
-        playChime(220, 880, 0.24);
-        vibrate(20);
+        playChime(520, 980, 0.16);
+        vibrate(12);
         return;
       }
       goTo(target);
@@ -182,20 +185,22 @@
   });
 
   $("big-reactor-trigger")?.addEventListener("click", () => {
-    const trig = $("big-reactor-trigger");
-    if (trig) {
-      trig.classList.remove("is-pulsing");
-      void trig.offsetWidth;
-      trig.classList.add("is-pulsing");
-    }
     window.jarvisFX?.bigPulse?.();
-    playChime(200, 920, 0.28);
-    vibrate(22);
-    toast("Reactor ARC Mark VII · Núcleo estable");
+    playChime(520, 980, 0.16);
+    vibrate(12);
   });
 
   $("btn-rx-voice")?.addEventListener("click", () => {
     $("btn-mic")?.click();
+  });
+
+  $("btn-rx-mic")?.addEventListener("click", () => {
+    $("btn-mic")?.click();
+  });
+
+  $("rx-listen-copy")?.addEventListener("click", () => {
+    goTo("chat");
+    setTimeout(() => $("ask-input")?.focus(), 140);
   });
 
   $("btn-alerts")?.addEventListener("click", () => {
@@ -856,6 +861,7 @@
     r.lang = "es-NI";
     r.interimResults = false;
     micBtn.classList.add("is-listening");
+    $("btn-rx-mic")?.classList.add("is-listening");
     window.jarvisFX?.setListening?.(true);
     toast("Escuchando... habla ahora");
 
@@ -871,6 +877,7 @@
     r.onend = () => {
       recognition = null;
       micBtn.classList.remove("is-listening");
+      $("btn-rx-mic")?.classList.remove("is-listening");
       window.jarvisFX?.setListening?.(false);
     };
     try {
@@ -878,6 +885,7 @@
     } catch {
       recognition = null;
       micBtn.classList.remove("is-listening");
+      $("btn-rx-mic")?.classList.remove("is-listening");
       window.jarvisFX?.setListening?.(false);
     }
   });
@@ -977,6 +985,6 @@
   goTo(location.hash && SCREENS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "reactor", true);
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("service-worker.js?v=3").catch(() => {});
+    navigator.serviceWorker.register("service-worker.js?v=4").catch(() => {});
   }
 })();
