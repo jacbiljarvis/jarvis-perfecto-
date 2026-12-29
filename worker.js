@@ -72,11 +72,11 @@ function getApiKey(env) {
   return [...new Set(keys)];
 }
 
-async function fetchGemini(apiKeys, body) {
+async function fetchGemini(apiKeys, body, model = "gemini-2.0-flash") {
   let response;
   for (const apiKey of apiKeys) {
     response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
         method: "POST",
         headers: {
@@ -975,6 +975,28 @@ export default {
         }
 
         // ---- ASSISTANT ----
+        if (path === "/api/gemini" && method === "POST") {
+          const body = await readJson(request);
+          const model = String(body.model || "");
+          const allowedModels = new Set([
+            "gemini-flash-latest",
+            "gemini-nano-banana-3",
+            "gemini-nano-banana-2.1",
+            "gemini-3.1-flash-image",
+          ]);
+          if (!allowedModels.has(model) || !body.request || typeof body.request !== "object" || Array.isArray(body.request)) {
+            return badRequest("Solicitud Gemini inválida.", request);
+          }
+          const apiKeys = getApiKey(env);
+          if (!apiKeys.length) return json({ error: "No hay llaves Gemini configuradas en el Worker." }, 503, request);
+          const geminiResponse = await fetchGemini(apiKeys, body.request, model);
+          const data = await geminiResponse.json().catch(() => ({}));
+          if (!geminiResponse.ok) {
+            return json({ error: data.error?.message || `Gemini respondió ${geminiResponse.status}.` }, geminiResponse.status, request);
+          }
+          return json(data, 200, request);
+        }
+
         if (path === "/api/assistant" && method === "POST") {
           return await handleAssistant(request, env);
         }

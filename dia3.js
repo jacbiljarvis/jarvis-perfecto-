@@ -5,13 +5,14 @@ const poner=(k,v)=>{if(!guardar(k,JSON.stringify(v)))alert("No hay espacio para 
 const hoy=()=>new Date().toLocaleDateString("es-NI");
 const nuevo=(t,texto,p)=>{const e=document.createElement(t);e.textContent=texto;p.append(e);return e;};
 async function gemini(modelos,cuerpo){
- const k=leer("llave");if(!k)throw new Error("Guarde su llave de Gemini en su panel, Señor.");
+ const k=(leer("api_key")||"").trim();if(!k)throw new Error("Configure el acceso seguro a JARVIX para usar esta función, Señor.");
+ const base=(leer("api_url")||"https://jarvix-worker.jtsolucionesni.workers.dev").replace(/\/+$/,"");
  let ultimo;
  for(const m of modelos){
-  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":k},body:JSON.stringify(cuerpo),signal:AbortSignal.timeout(60000)}).catch(()=>{throw new Error("Gemini no contestó. Revise su internet, Señor.");});
+  const r=await fetch(`${base}/api/gemini`,{method:"POST",headers:{"Content-Type":"application/json","X-Jarvix-Access":k},body:JSON.stringify({model:m,request:cuerpo}),signal:AbortSignal.timeout(60000)}).catch(()=>{throw new Error("JARVIX no contestó. Revise su conexión, Señor.");});
   const j=await r.json().catch(()=>({}));
   if(r.ok)return j.candidates?.[0]?.content?.parts||[];
-  ultimo=new Error("Gemini respondió: "+(j.error?.message||r.status));
+  ultimo=new Error(j.error||("JARVIX respondió: "+r.status));
  }
  throw ultimo;}
 const texto=p=>p.filter(x=>x.text&&!x.thought).map(x=>x.text).join("").trim();
@@ -42,7 +43,7 @@ function sinRed(t){const q=limpio(t),s=trato();
 async function enviar(){const t=$("texto").value.trim();if(!t||ocupado)return;ocupado=true;$("texto").value="";anotar("user",t);$("aviso").textContent="Pensando...";
  const responder=(r,nota="")=>{anotar("model",r);$("aviso").textContent=nota;hablar(r);};
  try{const h=reloj(limpio(t));if(h)return responder(h);
-  if(!navigator.onLine||!leer("llave"))return responder(sinRed(t),navigator.onLine?"Para preguntas libres, guarde su llave de Gemini en su panel.":"Modo sin internet.");
+  if(!navigator.onLine||!leer("api_key"))return responder(sinRed(t),navigator.onLine?"Configure la conexión segura a JARVIX para respuestas avanzadas.":"Modo sin internet.");
   const sistema=`Eres JARVIX, asistente. Llama siempre al usuario "${trato()}". Responde en español de Nicaragua, corto y claro. En Nicaragua es ${fecha()}, ${hora()}. Recuerdas: ${lista("memoria").join("; ")||"nada aún"}. Tareas de hoy: ${lista("tareas").filter(x=>x.f===hoy()).map(x=>x.t+(x.ok?" (hecha)":"")).join("; ")||"ninguna"}. Si el usuario cuenta un gusto o dato suyo nuevo, agrega al final una línea "MEMORIA: dato". Nunca guardes contraseñas ni números de cuenta.`;
   let r=texto(await gemini(["gemini-flash-latest"],{systemInstruction:{parts:[{text:sistema}]},contents:lista("chats").slice(-30).map(m=>({role:m.r,parts:[{text:m.t}]}))}));
   const n=[...r.matchAll(/^MEMORIA:\s*(.+)$/gm)].map(x=>x[1].trim());if(n.length)poner("memoria",[...new Set([...lista("memoria"),...n])]);
@@ -65,7 +66,7 @@ async function escuchar(){
   r.onresult=e=>{dicho=e.results[0][0].transcript;};r.onerror=e=>{error=e.error;};
   r.onend=()=>{clearTimeout(tope);oido=null;boton(false);if(dicho){conPermiso();$("texto").value=dicho;enviar();}else if(/not-allowed/.test(error))sinPermiso();else if(error==="network")decir("La voz necesita internet. Escríbame.");else noOi();};
   try{r.start();boton(true);decir("");}catch(e){clearTimeout(tope);oido=null;decir("No pude abrir la voz. Escríbame.");}return;}
- if(!navigator.onLine||!leer("llave")||!window.MediaRecorder)return decir("Aquí no puedo oírle ahora. Escríbame y le respondo.");
+ if(!navigator.onLine||!leer("api_key")||!window.MediaRecorder)return decir("Configure la conexión segura a JARVIX para usar la transcripción. Escríbame y le respondo.");
  abriendo=true;let flujo;
  try{flujo=await navigator.mediaDevices.getUserMedia({audio:true});const trozos=[];grab=new MediaRecorder(flujo);const tope=setTimeout(()=>grab?.stop(),20000);
   grab.ondataavailable=e=>trozos.push(e.data);
@@ -88,10 +89,8 @@ document.querySelector('[data-v="energia"]').addEventListener("click",tareas);
 $("crear").onclick=async()=>{const p=$("pedido").value.trim();if(!p)return;$("crear").disabled=true;$("aimg").textContent="Creando...";$("obra").hidden=true;
  try{const d=(await gemini(["gemini-nano-banana-3","gemini-nano-banana-2.1","gemini-3.1-flash-image"],{contents:[{role:"user",parts:[{text:p}]}],generationConfig:{responseModalities:["TEXT","IMAGE"]}})).find(x=>x.inlineData)?.inlineData;
   if(!d)throw new Error("Gemini no devolvió imagen, Señor.");$("obra").src=`data:${d.mimeType};base64,${d.data}`;$("obra").hidden=false;$("aimg").textContent="Mantenga presionada la imagen para guardarla.";}
- catch(e){$("aimg").textContent=e.message+" (Crear imágenes con la llave suele requerir plan de pago.)";}finally{$("crear").disabled=false;}};
-// Llave, voz y copia de seguridad
-$("llave").value=leer("llave")||"";
-$("gllave").onclick=()=>{const k=$("llave").value.trim();$("allave").textContent=guardar("llave",k)&&leer("llave")===k?(k?"Llave guardada, Señor.":"Llave borrada, Señor."):"No se pudo guardar.";};
+ catch(e){$("aimg").textContent=e.message+" (La disponibilidad depende del plan configurado en el servidor.)";}finally{$("crear").disabled=false;}};
+// Voz y copia de seguridad
 const pv=()=>$("habla").textContent="Voz de JARVIX: "+(leer("habla")==="0"?"Apagada":"Encendida");
 $("habla").onclick=()=>{guardar("habla",leer("habla")==="0"?"1":"0");pv();};pv();
 $("copia").onclick=()=>{const d={};Object.keys(localStorage).filter(k=>k.startsWith("jp_")&&k!=="jp_llave").forEach(k=>d[k]=localStorage[k]);const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:"application/json"}));a.download="jarvix-copia.json";a.click();};

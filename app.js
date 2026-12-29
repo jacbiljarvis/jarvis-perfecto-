@@ -242,7 +242,7 @@
   $("btn-quick-settings")?.addEventListener("click", () => openModal("modal-ajustes"));
 
   // ============================================================
-  // PANTALLA 1 — MI PANEL (Stats, XP, Foto, Modo Oscuro, Gemini, Memoria)
+  // PANTALLA 1 — MI PANEL (Stats, XP, Foto, Modo Oscuro, Memoria)
   // ============================================================
   function addXP(amount) {
     xpCurrent = Math.min(XP_MAX, xpCurrent + amount);
@@ -268,14 +268,9 @@
       nums.innerHTML = `<strong>${pct}%</strong> · ${xpCurrent.toLocaleString("en-US")} / ${XP_MAX.toLocaleString("en-US")} XP`;
     }
 
-    const hasKey = Boolean((read("llave", "") || "").trim());
-    const gemSub = $("gemini-sub");
-    if (gemSub) gemSub.textContent = hasKey ? "API Key conectada ✓" : "Configura tu API Key";
     const chatTag = $("chat-mode-tag");
     const hasWorker = Boolean((read("api_key", "") || "").trim());
-    if (chatTag) chatTag.textContent = hasWorker
-      ? "JARVIX · MEMORIA DE 6 MESES"
-      : hasKey ? "GEMINI AI CONECTADO EN LÍNEA" : "NÚCLEO INTELIGENTE LOCAL";
+    if (chatTag) chatTag.textContent = hasWorker ? "JARVIX · MEMORIA DE 6 MESES" : "NÚCLEO INTELIGENTE LOCAL";
 
     const lvlVal = Math.max(1, Math.min(99, Number(read("nivel", "7")) || 7));
     const lvlEl = $("panel-level-val");
@@ -346,12 +341,6 @@
     const el = $(id);
     if (!el) return;
     el.hidden = false;
-    if (id === "modal-gemini") {
-      const input = $("gemini-key-input");
-      if (input) input.value = read("llave", "") || "";
-      const status = $("gemini-modal-status");
-      if (status) status.textContent = "";
-    }
     if (id === "modal-memoria") renderMemories();
     if (id === "modal-ajustes") syncPrefsUI();
     if (id === "modal-api") {
@@ -377,25 +366,6 @@
     bd.addEventListener("click", (e) => {
       if (e.target === bd) closeAllModals();
     });
-  });
-
-  // Modal Llave de Gemini
-  $("btn-save-key")?.addEventListener("click", () => {
-    const key = ($("gemini-key-input")?.value || "").trim();
-    write("llave", key);
-    syncPanelStats();
-    const status = $("gemini-modal-status");
-    if (status) status.textContent = key ? "Llave guardada correctamente." : "Llave removida.";
-    toast(key ? "Gemini conectado" : "Llave de Gemini borrada");
-  });
-
-  $("btn-clear-key")?.addEventListener("click", () => {
-    write("llave", "");
-    const input = $("gemini-key-input");
-    if (input) input.value = "";
-    syncPanelStats();
-    const status = $("gemini-modal-status");
-    if (status) status.textContent = "Llave eliminada del dispositivo.";
   });
 
   // Modal Mi Memoria
@@ -832,7 +802,7 @@
     if (/gracias/.test(q)) {
       return `Siempre a tu servicio, ${user}.`;
     }
-    return `Entendido, ${user}. He registrado tu consulta. Para respuestas abiertas con IA avanzada, conecta tu API Key en Mi Panel → Llave de Gemini.`;
+    return `Entendido, ${user}. He registrado tu consulta.`;
   }
 
   async function sendToJarvis(raw) {
@@ -876,42 +846,7 @@
       }
     }
 
-    const apiKey = (read("llave", "") || "").trim();
-    let reply = "";
-
-    if (apiKey && navigator.onLine) {
-      try {
-        const res = await fetch(
-          "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": apiKey
-            },
-            body: JSON.stringify({
-              systemInstruction: {
-                parts: [{
-                  text: `Eres J.A.R.V.I.S., asistente holográfico futurista estilo Iron Man. Dirígete al usuario como "${getUserName()}". Responde en español, conciso, elegante y útil. Hoy es martes 29 de diciembre de 2026.`
-                }]
-              },
-              contents: getChats().slice(-14).map((m) => ({
-                role: m.r === "user" ? "user" : "model",
-                parts: [{ text: m.t }]
-              }))
-            })
-          }
-        );
-        const data = await res.json();
-        if (res.ok) {
-          reply = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim();
-        }
-      } catch {
-        reply = "";
-      }
-    }
-
-    if (!reply) reply = localJarvisReply(prompt);
+    const reply = localJarvisReply(prompt);
     pushChat("model", reply);
     if (statusEl) statusEl.textContent = "";
     speakText(reply);

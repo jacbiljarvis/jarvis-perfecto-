@@ -14,4 +14,4 @@ MEMORY_RETENTION_DAYS = "180"
 
 # Secretos recomendados (no guardar valores reales en GitHub):
 # wrangler secret put ADMIN_KEY
-# wrangler secret put GEMINI_API_KEY   # opcional, para respuestas IA avanzadas en /api/assistant
+# wrangler secret put GEMINI_API_KEY_1 # añade hasta GEMINI_API_KEY_5 para rotación del Worker
