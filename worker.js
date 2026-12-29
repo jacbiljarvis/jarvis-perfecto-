@@ -133,7 +133,7 @@ const AGENT_DEPARTMENTS = [
   { id: "reportes", name: "Reportes", captainTask: "Preparar resúmenes para las 07:00 y 21:00 de Managua.", leaders: ["Resumen matutino", "Resumen nocturno"], workerTask: "Preparar únicamente el resumen de su turno y archivarlo en D1." },
   { id: "ideas", name: "Ideas", captainTask: "Preparar una idea de negocio diaria, sin ejecutarla.", leaders: ["Investigación", "Oportunidades"], workerTask: "Preparar una idea concreta y dejarla pendiente de aprobación." },
   { id: "limpieza", name: "Limpieza", captainTask: "Detectar duplicados y problemas de calidad sin borrar datos.", leaders: ["Duplicados", "Normalización"], workerTask: "Reportar posibles duplicados; no editar ni borrar registros." },
-  { id: "control", name: "Control", captainTask: "Vigilar que los 110 roles sigan activos y respeten permisos.", leaders: ["Actividad", "Aprobaciones"], workerTask: "Revisar estado y cola; pausar solo por orden del Dueño." },
+  { id: "control", name: "Control", captainTask: "Coordinar a los 22 líderes y 77 trabajadores de D1; vigilar los 10 extras visuales del Panel.", leaders: ["Actividad", "Aprobaciones"], workerTask: "Revisar estado y cola; pausar solo por orden del Dueño." },
 ];
 
 let agentSetupPromise = null;
@@ -189,13 +189,23 @@ async function ensureAgentTables(env) {
         env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_agent_finances_kind_date ON agent_finances(kind, created_at DESC, paid)"),
       ]);
 
-      const seed = [];
+      const seed = [{
+        id: "cap-control",
+        name: "Capitán JARVIS",
+        area: "Control",
+        boss: null,
+        rank: "capitan",
+        task: AGENT_DEPARTMENTS.find((dept) => dept.id === "control").captainTask,
+      }];
+      const seedTaskMigrations = [];
       for (const dept of AGENT_DEPARTMENTS) {
-        const captainId = `cap-${dept.id}`;
-        seed.push({ id: captainId, name: `Capitán ${dept.name}`, area: dept.name, boss: null, rank: "capitan", task: dept.captainTask });
         for (let leaderIndex = 0; leaderIndex < 2; leaderIndex += 1) {
           const leaderId = `lead-${dept.id}-${leaderIndex + 1}`;
-          seed.push({ id: leaderId, name: `${dept.leaders[leaderIndex]} · ${dept.name}`, area: dept.name, boss: captainId, rank: "lider", task: `Supervisar ${dept.leaders[leaderIndex].toLowerCase()} y reportar al Capitán ${dept.name}.` });
+          const legacyTask = `Supervisar ${dept.leaders[leaderIndex].toLowerCase()} y reportar al Capitán ${dept.name}.`;
+          const task = `Supervisar ${dept.leaders[leaderIndex].toLowerCase()} y reportar a JARVIS.`;
+          seed.push({ id: leaderId, name: `${dept.leaders[leaderIndex]} · ${dept.name}`, area: dept.name, boss: "cap-control", rank: "lider", task });
+          seedTaskMigrations.push(env.DB.prepare("UPDATE agents SET tarea=? WHERE id=? AND tarea=?")
+            .bind(task, leaderId, legacyTask));
           const workersUnderLeader = leaderIndex === 0 ? 4 : 3;
           for (let workerIndex = 1; workerIndex <= workersUnderLeader; workerIndex += 1) {
             const workerNum = (leaderIndex === 0 ? 0 : 4) + workerIndex;
@@ -210,13 +220,46 @@ async function ensureAgentTables(env) {
           }
         }
       }
-      if (seed.length !== 110) throw new Error(`Jerarquía inválida: se esperaban 110 roles y se generaron ${seed.length}.`);
+      if (seed.length !== 100) throw new Error(`Jerarquía inválida: se esperaban 100 roles D1 y se generaron ${seed.length}.`);
       const seedStatements = seed.map((agent) => env.DB.prepare(
         `INSERT OR IGNORE INTO agents (id, nombre, area, jefe_directo_id, rango, tarea)
          VALUES (?, ?, ?, ?, ?, ?)`
       ).bind(agent.id, agent.name, agent.area, agent.boss, agent.rank, agent.task));
       for (let offset = 0; offset < seedStatements.length; offset += 50) {
         await env.DB.batch(seedStatements.slice(offset, offset + 50));
+      }
+      const leaderIds = AGENT_DEPARTMENTS.flatMap((dept) => [1, 2].map((index) => `lead-${dept.id}-${index}`));
+      const migration = [
+        env.DB.prepare(`UPDATE agents SET nombre='Capitán JARVIS', area='Control', tarea=?
+          WHERE id='cap-control' AND rango='capitan'`).bind(AGENT_DEPARTMENTS.find((dept) => dept.id === "control").captainTask),
+        env.DB.prepare(`UPDATE agents SET jefe_directo_id='cap-control'
+          WHERE rango='lider' AND id IN (${leaderIds.map(() => "?").join(",")})`).bind(...leaderIds),
+        ...seedTaskMigrations,
+      ];
+      for (const dept of AGENT_DEPARTMENTS) {
+        if (dept.id === "control") continue;
+        const oldCaptainId = `cap-${dept.id}`;
+        const deptLeaderIds = [1, 2].map((index) => `lead-${dept.id}-${index}`);
+        migration.push(
+          env.DB.prepare(`UPDATE agents SET estado='paused'
+            WHERE id IN (?, ?) AND EXISTS (SELECT 1 FROM agents WHERE id=? AND estado='paused')`)
+            .bind(...deptLeaderIds, oldCaptainId),
+          env.DB.prepare("UPDATE agent_proposals SET agent_id='cap-control' WHERE agent_id=?").bind(oldCaptainId),
+          env.DB.prepare("UPDATE agent_finances SET agent_id='cap-control' WHERE agent_id=?").bind(oldCaptainId),
+          env.DB.prepare(`UPDATE agents SET valor_generado=valor_generado+
+            COALESCE((SELECT valor_generado FROM agents WHERE id=?), 0) WHERE id='cap-control'`).bind(oldCaptainId),
+          env.DB.prepare("DELETE FROM agents WHERE id=? AND rango='capitan'").bind(oldCaptainId),
+        );
+      }
+      await env.DB.batch(migration);
+      const counts = await env.DB.prepare(`SELECT COUNT(*) AS total,
+        SUM(CASE WHEN rango='capitan' THEN 1 ELSE 0 END) AS capitanes,
+        SUM(CASE WHEN rango='lider' THEN 1 ELSE 0 END) AS lideres,
+        SUM(CASE WHEN rango='trabajador' THEN 1 ELSE 0 END) AS trabajadores
+        FROM agents`).first();
+      if (Number(counts?.total) !== 100 || Number(counts?.capitanes) !== 1
+        || Number(counts?.lideres) !== 22 || Number(counts?.trabajadores) !== 77) {
+        throw new Error("D1 debe contener exactamente 1 capitán, 22 líderes y 77 trabajadores; no se eliminaron registros ajenos al seed.");
       }
     })().catch((error) => {
       agentSetupPromise = null;
@@ -244,7 +287,7 @@ async function getAgentDashboard(env) {
     tomorrowResult, contactsResult, chatsResult, messagesResult, proposalsResult,
     reportsResult, notificationsResult, ideaResult, duplicateResult, topContactsResult,
   ] = await Promise.all([
-    env.DB.prepare("SELECT id, nombre, area, jefe_directo_id, rango, tarea, valor_generado, estado FROM agents ORDER BY area, CASE rango WHEN 'capitan' THEN 0 WHEN 'lider' THEN 1 ELSE 2 END, id").all(),
+    env.DB.prepare("SELECT id, nombre, area, jefe_directo_id, rango, tarea, valor_generado, estado FROM agents ORDER BY CASE rango WHEN 'capitan' THEN 0 WHEN 'lider' THEN 1 ELSE 2 END, area, id").all(),
     env.DB.prepare("SELECT currency, COALESCE(SUM(amount),0) AS total FROM agent_finances WHERE kind='income' AND date(created_at,'-6 hours')=date('now','-6 hours') GROUP BY currency").all(),
     env.DB.prepare("SELECT currency, COALESCE(SUM(amount),0) AS total FROM agent_finances WHERE kind='receivable' AND paid=0 GROUP BY currency").all(),
     env.DB.prepare(`SELECT f.id, f.amount, f.currency, f.description, f.due_at, c.name AS contact_name
@@ -299,11 +342,15 @@ async function getAgentDashboard(env) {
     `Dinero: hoy ingresó C$${nzd(earnedToday.NIO)}; te deben C$${nzd(owed.NIO)}.`,
     `Prioridad: ${pendingReminders} recordatorios pendientes; ${reminderTomorrow.length} vencen mañana.`
   ];
-  const captains = roots.map((captain) => {
-    const team = [captain, ...captain.leaders, ...captain.leaders.flatMap((leader) => leader.workers)];
-    const active = team.filter((agent) => byId.get(agent.id).operativo).length;
+  const captains = AGENT_DEPARTMENTS.map((dept) => {
+    const departmentAgents = agents
+      .filter((agent) => agent.area === dept.name && agent.rango !== "capitan")
+      .map((agent) => byId.get(agent.id));
+    const captain = dept.id === "control" ? roots[0] : null;
+    const team = captain ? [captain, ...departmentAgents] : departmentAgents;
+    const active = team.filter((agent) => agent.operativo).length;
     let report;
-    switch (captain.area) {
+    switch (dept.name) {
       case "Ventas": report = `${proposals.filter((proposal) => proposal.tipo === "venta").length} borradores por aprobar.`; break;
       case "Dinero": report = `Hoy C$${nzd(earnedToday.NIO)} · por cobrar C$${nzd(owed.NIO)}.`; break;
       case "Recordatorios": report = `${pendingReminders} pendientes · ${reminderTomorrow.length} para mañana.`; break;
@@ -318,17 +365,35 @@ async function getAgentDashboard(env) {
       case "Reportes": report = `${(reportsResult?.results || []).length} resúmenes recientes archivados.`; break;
       case "Ideas": report = idea; break;
       case "Limpieza": report = `${Number(duplicateResult?.n) || 0} grupos de nombres repetidos; requiere revisión manual.`; break;
-      default: report = `${agents.length} roles · ${proposals.length} propuestas pendientes de aprobación.`;
+      default: report = `${agents.length} roles D1 · ${proposals.length} propuestas pendientes de aprobación.`;
     }
-    return { id: captain.id, nombre: captain.nombre, area: captain.area, reporte: report, activos: active, total: team.length };
+    return {
+      id: captain?.id || `panel-extra-${dept.id}`,
+      nombre: captain?.nombre || `Extra del Panel · ${dept.name}`,
+      area: dept.name,
+      reporte: report,
+      activos: active,
+      total: team.length,
+      extra_panel: !captain,
+    };
   });
+  const panelExtras = AGENT_DEPARTMENTS.filter((dept) => dept.id !== "control").map((dept) => ({
+    id: `panel-extra-${dept.id}`,
+    nombre: `Extra del Panel · ${dept.name}`,
+    area: dept.name,
+    rango: "extra_panel",
+    tarea: dept.captainTask,
+    estado: "informativo",
+  }));
   return {
     ok: true,
     ceo: "JARVIS CEO",
     resumen: ceoBrief,
     capitanes: captains,
     jerarquia: roots,
+    extras_panel: panelExtras,
     agentes_total: agents.length,
+    agentes_total_panel: agents.length + panelExtras.length,
     agentes_activos: activeCount,
     agentes_pausados: agents.length - activeCount,
     valor_generado: agents.reduce((sum, agent) => sum + (Number(agent.valor_generado) || 0), 0),

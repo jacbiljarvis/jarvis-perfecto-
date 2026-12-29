@@ -27,7 +27,7 @@ App web móvil / PWA futurista estilo **Iron Man**, nivel película: fondo negro
 - **JARVIS**: las preguntas pasan a `/api/assistant` cuando se configura el Worker. Memorias persistentes con retención de 180 días si la tabla opcional `memories` fue creada.
 - **Panel Maestro**: se abre con cinco toques en la J del avatar de Mi Panel y PIN de 4–6 dígitos; conserva gráficos y mapa del diseño existente.
 - **Conexión**: la URL predeterminada es `https://jarvix-worker.jtsolucionesni.workers.dev`. El secreto de acceso solo se guarda en el almacenamiento local del navegador; nunca se incluye en el código.
-- **JARVIS CEO y jerarquía**: el primer acceso a `GET /api/agents/jerarquia` crea 110 roles D1: 11 capitanes, 22 líderes y 77 trabajadores. El CEO es el supervisor conceptual; los trabajadores se distribuyen en equipos de 3–4. La jerarquía se muestra plegada en el Panel Maestro.
+- **JARVIS CEO y jerarquía**: el primer acceso a `GET /api/agents/jerarquia` siembra 100 filas D1: 1 capitán, 22 líderes y 77 trabajadores. El Panel añade 10 extras informativos de solo visualización, para un total de 110 elementos. Los extras no son filas D1 ni ejecutan tareas. Los trabajadores se distribuyen en equipos de 3–4; la vista de árbol está plegada en el Panel Maestro.
 - **Aprobación del Dueño**: las propuestas de venta e ideas quedan pendientes; los botones SÍ/NO y APROBAR TODO solo registran una decisión. Ninguna ruta de agente entrega mensajes a servicios externos.
 - **Control**: se puede pausar un agente desde la jerarquía. Los trabajos automáticos comprueban que trabajador, líder y capitán sigan activos.
 - **Dinero**: el Panel Maestro permite registrar ingresos y cuentas por cobrar; estas cifras son manuales y no se infieren de mensajes.
@@ -50,7 +50,7 @@ App web móvil / PWA futurista estilo **Iron Man**, nivel película: fondo negro
 
 ## API de agentes
 
-- `GET /api/agents/jerarquia`: siembra idempotentemente los 110 roles y devuelve jerarquía, tres prioridades del CEO, reportes de capitanes, métricas y propuestas pendientes.
+- `GET /api/agents/jerarquia`: siembra y valida 100 filas D1 (1 capitán, 22 líderes y 77 trabajadores), conserva los 10 extras informativos solo en el Panel, y devuelve la jerarquía, tres prioridades del CEO, reportes de áreas, métricas y propuestas pendientes. Si encuentra registros ajenos al seed, informa el conteo inesperado sin borrarlos.
 - `POST /api/agents/aprobar-todo`: registra aprobación para todas las propuestas pendientes; no llama servicios de envío.
 - `POST /api/agents/:id/pausar`: pausa un agente; los trabajos de un área requieren que trabajador, líder y capitán estén activos.
 - `POST /api/agents/propuestas/:id/aprobar` y `/rechazar`: registra la decisión del Dueño para una propuesta individual.

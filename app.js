@@ -1732,7 +1732,7 @@
     return button;
   }
 
-  function renderAgentTree(departments) {
+  function renderAgentTree(departments, extras = []) {
     const host = $("pm-agent-hierarchy");
     if (!host) return;
     host.replaceChildren();
@@ -1765,6 +1765,24 @@
       });
       host.append(dept);
     });
+    if (extras.length) {
+      const panelExtras = document.createElement("details");
+      panelExtras.className = "pm-agent-department pm-agent-panel-extras";
+      const summary = document.createElement("summary");
+      const title = document.createElement("strong");
+      title.textContent = `${extras.length} extras del Panel`;
+      const note = document.createElement("span");
+      note.textContent = "Solo visuales";
+      summary.append(title, note);
+      panelExtras.append(summary);
+      extras.forEach((extra) => {
+        panelExtras.append(agentListRow(
+          extra.nombre,
+          `${extra.tarea} · Rol informativo, fuera de D1 y sin tareas autónomas.`
+        ));
+      });
+      host.append(panelExtras);
+    }
   }
 
   function setAgentPanelStatus(message, isError = false) {
@@ -1845,7 +1863,7 @@
   }
 
   async function refreshAgentPanel() {
-    setAgentPanelStatus("Sincronizando los 110 roles con D1…");
+    setAgentPanelStatus("Sincronizando la jerarquía D1 y los extras visuales del Panel…");
     try {
       const data = await apiRequest("/api/agents/jerarquia");
       const brief = $("pm-ceo-brief");
@@ -1862,9 +1880,9 @@
       if ($("pm-stat-free")) $("pm-stat-free").textContent = String((data.recordatorios_pendientes || 0) + (data.propuestas || []).length);
       if ($("pm-stat-blocked")) $("pm-stat-blocked").textContent = String(data.agentes_activos || 0);
       if ($("pm-proposal-count")) $("pm-proposal-count").textContent = String((data.propuestas || []).length);
-      if ($("pm-summary-mem")) $("pm-summary-mem").textContent = `${data.agentes_total} roles · ${data.agentes_pausados} pausados`;
+      if ($("pm-summary-mem")) $("pm-summary-mem").textContent = `${data.agentes_total} en D1 + ${(data.extras_panel || []).length} extras del Panel · ${data.agentes_pausados} detenidos`;
       if ($("pm-summary-on")) $("pm-summary-on").textContent = `${(data.propuestas || []).length} aprobaciones pendientes`;
-      if ($("pm-globe-pill")) $("pm-globe-pill").textContent = `${data.agentes_activos}/${data.agentes_total} agentes activos`;
+      if ($("pm-globe-pill")) $("pm-globe-pill").textContent = `${data.agentes_total_panel || data.agentes_total} roles · ${data.agentes_total} en D1`;
       if ($("pm-bar-total")) $("pm-bar-total").style.width = data.agentes_total ? "100%" : "0%";
       if ($("pm-bar-pro")) $("pm-bar-pro").style.width = `${data.agentes_total ? Math.round((data.agentes_pausados / data.agentes_total) * 100) : 0}%`;
       if ($("pm-bar-free")) $("pm-bar-free").style.width = `${Math.min(100, (data.recordatorios_pendientes || 0) * 8)}%`;
@@ -1883,12 +1901,15 @@
         energyPct: data.agentes_total ? Math.round((data.agentes_activos / data.agentes_total) * 100) : 0
       });
       renderAgentProposals(data.propuestas || []);
-      renderAgentTree(data.jerarquia || []);
+      renderAgentTree(data.jerarquia || [], data.extras_panel || []);
       renderAgentReports(data.reportes || []);
       const captains = $("pm-captain-reports");
       if (captains) {
         captains.replaceChildren();
-        (data.capitanes || []).forEach((captain) => captains.append(agentListRow(`${captain.area} · ${captain.nombre}`, captain.reporte)));
+        (data.capitanes || []).forEach((captain) => captains.append(agentListRow(
+          `${captain.area} · ${captain.nombre}`,
+          `${captain.extra_panel ? "Extra informativo · " : ""}${captain.reporte}`
+        )));
       }
       const reminders = $("pm-agent-reminders");
       if (reminders) {
@@ -1920,7 +1941,7 @@
         });
       }
       await populateAgentFinanceContacts(data);
-      setAgentPanelStatus(`JARVIS CEO: 3 prioridades · ${data.capitanes?.length || 0} capitanes · ${data.agentes_total} roles. Ninguna acción externa se ejecuta sin aprobación.`);
+      setAgentPanelStatus(`JARVIS CEO: 3 prioridades · 1 capitán, 22 líderes y 77 trabajadores en D1 · ${(data.extras_panel || []).length} extras del Panel. Ninguna acción externa se ejecuta sin aprobación.`);
     } catch (error) {
       setAgentPanelStatus(error.message, true);
     }

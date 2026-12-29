@@ -51,7 +51,8 @@ CREATE INDEX IF NOT EXISTS idx_messages_chat_created ON messages(chat_id, create
 CREATE INDEX IF NOT EXISTS idx_reminders_done_due ON reminders(done, due_at);
 CREATE INDEX IF NOT EXISTS idx_memories_expires ON memories(expires_at);
 
--- Sistema de agentes de JARVIS (110 subordinados; JARVIS CEO es el supervisor).
+-- Sistema de agentes de JARVIS (100 filas D1: 1 capitan, 22 lideres, 77 trabajadores).
+-- El Panel muestra 10 extras informativos adicionales que no se guardan en esta tabla.
 CREATE TABLE IF NOT EXISTS agents (
   id TEXT PRIMARY KEY,
   nombre TEXT NOT NULL,
