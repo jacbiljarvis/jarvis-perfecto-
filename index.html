@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Inter:wght@300;400;500;600&family=Orbitron:wght@400;500;600;700;800&family=Outfit:wght@200;300;400;500&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <!-- Marco de dispositivo responsive: 390x844 en escritorio, 100% fluido en móvil -->
@@ -935,50 +935,208 @@
     </div>
 
     <section id="panel-maestro" class="pm-screen" aria-label="Panel Maestro" hidden>
-      <div class="pm-scroll">
-        <header class="pm-header">
-          <div class="pm-title-wrap">
-            <span class="pm-owner-badge">
-              <i class="pm-owner-dot" aria-hidden="true"></i>
-              PANEL MAESTRO
-            </span>
-            <p class="pm-owner-sub">Control total · <span class="js-user-name">Jacbil</span></p>
+      <!-- Fondo holográfico: partículas, red neural y nebulosa azul/oro -->
+      <canvas id="pm-bg-canvas" class="pm-bg-canvas" aria-hidden="true"></canvas>
+      <div class="pm-aurora" aria-hidden="true"></div>
+      <div class="pm-scanlines" aria-hidden="true"></div>
+
+      <div class="pm-scroll" id="pm-scroll">
+        <!-- Header con Reactor ARC 3D rotativo -->
+        <header class="pm-header" id="pm-top">
+          <div class="pm-brand-cluster">
+            <div class="pm-reactor-orb" id="pm-header-reactor" aria-hidden="true">
+              <canvas id="pm-reactor-canvas"></canvas>
+            </div>
+            <div class="pm-title-wrap">
+              <span class="pm-eyebrow">J.A.R.V.I.S.</span>
+              <h2 class="pm-title">
+                <span class="pm-title-white">PANEL</span>
+                <span class="pm-title-cyan">MAESTRO</span>
+              </h2>
+              <p class="pm-owner-sub">
+                Control total · <span class="js-user-name">Jacbil</span>
+                <svg class="pm-crown-mini" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18l-1.5-10-4.5 4L12 5l-3 7-4.5-4z"/></svg>
+              </p>
+            </div>
           </div>
+
           <div class="pm-head-actions">
             <button type="button" class="pm-icon-btn" id="pm-btn-change-pin" title="Cambiar PIN" aria-label="Cambiar PIN">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.85 12.15 21 2"/><path d="m18 5 3 3"/><path d="m15 8 2 2"/></svg>
             </button>
-            <button type="button" class="pm-icon-btn" id="pm-btn-add-user" title="Agregar usuario" aria-label="Agregar usuario">
+            <button type="button" class="pm-icon-btn pm-icon-gold" id="pm-btn-add-user" title="Agregar usuario" aria-label="Agregar usuario">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
             </button>
-            <button type="button" class="pm-exit-pill" id="pm-btn-exit">Salir</button>
+            <button type="button" class="pm-admin-orb" id="pm-btn-exit" title="Salir del Panel Maestro" aria-label="Salir del Panel Maestro">
+              <span class="pm-admin-ring" aria-hidden="true"></span>
+              <span class="pm-admin-monogram">JB</span>
+              <i class="pm-admin-dot" aria-hidden="true"></i>
+              <small>SALIR</small>
+            </button>
           </div>
         </header>
 
-        <div class="pm-local-note">Registro local del dispositivo · Sin servidor remoto conectado</div>
+        <!-- Barra luminosa de estado -->
+        <div class="pm-status-strip">
+          <span class="pm-status-left">
+            <i class="pm-orb-blue" aria-hidden="true"></i>
+            SISTEMA ACTIVO
+          </span>
+          <span class="pm-status-right">
+            <i class="pm-dot-green" aria-hidden="true"></i>
+            v7.0 · ONLINE
+          </span>
+        </div>
 
+        <!-- 4 KPI cards holográficas con glow neón -->
         <div class="pm-stats-grid">
-          <div class="pm-stat-card">
-            <strong id="pm-stat-total">0</strong>
-            <small>USUARIOS</small>
+          <div class="pm-stat-card pm-stat-blue">
+            <span class="pm-kpi-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
+            <div class="pm-kpi-copy">
+              <strong id="pm-stat-total">0</strong>
+              <small>Usuarios</small>
+            </div>
+            <i class="pm-kpi-bar"><b id="pm-bar-total" style="width:100%"></b></i>
           </div>
+
           <div class="pm-stat-card pm-stat-gold">
-            <strong id="pm-stat-pro">0</strong>
-            <small>PRO</small>
+            <span class="pm-kpi-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M3 18h18l-1.5-10-4.5 4L12 5l-3 7-4.5-4z" fill="currentColor" stroke="none"/></svg>
+            </span>
+            <div class="pm-kpi-copy">
+              <strong id="pm-stat-pro">0</strong>
+              <small>PRO</small>
+            </div>
+            <i class="pm-kpi-bar"><b id="pm-bar-pro" style="width:60%"></b></i>
           </div>
+
           <div class="pm-stat-card pm-stat-cyan">
-            <strong id="pm-stat-free">0</strong>
-            <small>GRATIS</small>
+            <span class="pm-kpi-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C9.5 3 12 8 12 8s2.5-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>
+            </span>
+            <div class="pm-kpi-copy">
+              <strong id="pm-stat-free">0</strong>
+              <small>Gratis</small>
+            </div>
+            <i class="pm-kpi-bar"><b id="pm-bar-free" style="width:40%"></b></i>
           </div>
+
           <div class="pm-stat-card pm-stat-red">
-            <strong id="pm-stat-blocked">0</strong>
-            <small>BLOQUEADOS</small>
+            <span class="pm-kpi-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            </span>
+            <div class="pm-kpi-copy">
+              <strong id="pm-stat-blocked">0</strong>
+              <small>Bloqueados</small>
+            </div>
+            <i class="pm-kpi-bar"><b id="pm-bar-blocked" style="width:20%"></b></i>
           </div>
         </div>
 
-        <div class="pm-summary-bar">
-          <span id="pm-summary-mem">Memoria total: 0 ítems · 0 KB</span>
-          <span id="pm-summary-on">JARVIS activos: 0/0</span>
+        <!-- Gráficos holográficos con glow neón -->
+        <div class="pm-charts-grid">
+          <div class="pm-glass-panel pm-activity-card">
+            <div class="pm-panel-head">
+              <div>
+                <h3>Actividad de Usuarios</h3>
+                <span class="pm-panel-sub" id="pm-summary-mem">Memoria: 0 ítems · 0 KB</span>
+              </div>
+              <button type="button" class="pm-range-btn" id="pm-range-btn">7 días ▾</button>
+            </div>
+            <div id="pm-activity-chart" class="pm-chart-host"></div>
+            <div class="pm-chart-legend">
+              <span><i class="pm-leg-dot blue"></i>Activos</span>
+              <span><i class="pm-leg-dot gold"></i>Pico</span>
+            </div>
+          </div>
+
+          <div class="pm-glass-panel pm-health-card">
+            <div class="pm-panel-head pm-head-compact">
+              <h3>Salud del Sistema</h3>
+            </div>
+            <div class="pm-gauge-main">
+              <svg viewBox="0 0 92 92" class="pm-gauge-svg" aria-label="Salud del sistema">
+                <defs>
+                  <linearGradient id="pmGaugeBlue" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#00D4FF"/>
+                    <stop offset="100%" stop-color="#60F6FF"/>
+                  </linearGradient>
+                  <linearGradient id="pmGaugeGold" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#FFD700"/>
+                    <stop offset="100%" stop-color="#FFF099"/>
+                  </linearGradient>
+                  <filter id="pmGaugeGlow" x="-30%" y="-30%" width="160%" height="160%">
+                    <feGaussianBlur stdDeviation="2.6" result="b"/>
+                    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+                  </filter>
+                </defs>
+                <circle cx="46" cy="46" r="36" fill="none" stroke="rgba(0,212,255,0.14)" stroke-width="5.5"/>
+                <circle cx="46" cy="46" r="29" fill="none" stroke="rgba(255,215,0,0.12)" stroke-width="3.2"/>
+                <circle id="pm-gauge-health-arc" cx="46" cy="46" r="36" fill="none" stroke="url(#pmGaugeBlue)" stroke-width="5.5" stroke-linecap="round" transform="rotate(-90 46 46)" filter="url(#pmGaugeGlow)"/>
+                <circle id="pm-gauge-health-gold" cx="46" cy="46" r="29" fill="none" stroke="url(#pmGaugeGold)" stroke-width="3.2" stroke-linecap="round" transform="rotate(140 46 46)" filter="url(#pmGaugeGlow)"/>
+              </svg>
+              <div class="pm-gauge-center">
+                <strong id="pm-health-pct">98%</strong>
+                <small id="pm-health-lbl">ÓPTIMO</small>
+              </div>
+            </div>
+            <div class="pm-mini-gauges">
+              <div class="pm-mini-gauge">
+                <div class="pm-mini-ring">
+                  <svg viewBox="0 0 42 42">
+                    <circle cx="21" cy="21" r="17" fill="none" stroke="rgba(0,212,255,0.16)" stroke-width="3.4"/>
+                    <circle id="pm-gauge-mem-arc" cx="21" cy="21" r="17" fill="none" stroke="#42ECFF" stroke-width="3.4" stroke-linecap="round" transform="rotate(-90 21 21)" filter="url(#pmGaugeGlow)"/>
+                  </svg>
+                  <strong id="pm-mem-pct">68%</strong>
+                </div>
+                <small>Memoria</small>
+              </div>
+              <div class="pm-mini-gauge">
+                <div class="pm-mini-ring">
+                  <svg viewBox="0 0 42 42">
+                    <circle cx="21" cy="21" r="17" fill="none" stroke="rgba(255,215,0,0.16)" stroke-width="3.4"/>
+                    <circle id="pm-gauge-energy-arc" cx="21" cy="21" r="17" fill="none" stroke="#FFD700" stroke-width="3.4" stroke-linecap="round" transform="rotate(-90 21 21)" filter="url(#pmGaugeGlow)"/>
+                  </svg>
+                  <strong id="pm-energy-pct">76%</strong>
+                </div>
+                <small>Energía</small>
+              </div>
+            </div>
+            <span class="pm-health-sub" id="pm-summary-on">JARVIS activos: 0/0</span>
+          </div>
+        </div>
+
+        <!-- Mapa Global en vivo con líneas doradas y azules -->
+        <div class="pm-glass-panel pm-globe-card" id="pm-globe-section">
+          <div class="pm-panel-head">
+            <h3 class="pm-globe-title">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a13 13 0 0 1 0 18"/><path d="M12 3a13 13 0 0 0 0 18"/></svg>
+              Actividad Global
+            </h3>
+            <span class="pm-live-badge"><i class="pm-dot-green" aria-hidden="true"></i>En vivo</span>
+          </div>
+          <div class="pm-globe-stage">
+            <canvas id="pm-globe-canvas" aria-label="Mapa global holográfico en vivo"></canvas>
+            <span class="pm-globe-pill" id="pm-globe-pill">5 usuarios</span>
+          </div>
+          <div class="pm-globe-foot">
+            <div class="pm-region-list">
+              <span><i class="blue"></i>EUROPA 42%</span>
+              <span><i class="gold"></i>AMÉRICA 31%</span>
+              <span><i class="mint"></i>ASIA 18%</span>
+            </div>
+            <span class="pm-coords" id="pm-globe-coords">LAT 12.1400 N · LON 86.2500 W</span>
+          </div>
+        </div>
+
+        <!-- Sección de Usuarios -->
+        <div class="pm-users-head" id="pm-users-section">
+          <div>
+            <h3>Usuarios <span id="pm-users-count">0</span></h3>
+          </div>
+          <button type="button" class="pm-link-btn" id="pm-btn-reset-filter">Ver todos ›</button>
         </div>
 
         <div class="pm-controls-row">
@@ -1012,10 +1170,36 @@
 
         <div class="pm-users-list" id="pm-users-list"></div>
 
+        <div class="pm-local-note">Registro local del dispositivo · Sin servidor remoto conectado</div>
+
         <footer class="pm-footer">
           <button type="button" class="pm-logout-btn" id="pm-btn-lock-exit">Bloquear y salir del Panel Maestro</button>
         </footer>
       </div>
+
+      <!-- Dock holográfico inferior exclusivo del Panel Maestro -->
+      <nav class="pm-bottom-dock" aria-label="Navegación Panel Maestro">
+        <button type="button" class="pm-dock-btn is-active" data-pm-jump="pm-top">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+          <span>Inicio</span>
+        </button>
+        <button type="button" class="pm-dock-btn" data-pm-jump="pm-globe-section">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a13 13 0 0 1 0 18"/></svg>
+          <span>Mapa</span>
+        </button>
+        <button type="button" class="pm-dock-core" id="pm-dock-pulse" aria-label="Pulso del Reactor">
+          <canvas id="pm-dock-reactor-canvas" aria-hidden="true"></canvas>
+          <small>JARVIS</small>
+        </button>
+        <button type="button" class="pm-dock-btn" data-pm-jump="pm-users-section">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>
+          <span>Usuarios</span>
+        </button>
+        <button type="button" class="pm-dock-btn" id="pm-dock-exit">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <span>Salir</span>
+        </button>
+      </nav>
 
       <div id="pm-confirm-backdrop" class="pm-confirm-backdrop" hidden>
         <div class="pm-confirm-card" role="dialog" aria-modal="true">
@@ -1030,7 +1214,8 @@
     </section>
   </div>
 
-  <script src="reactor.js?v=6"></script>
-  <script src="app.js?v=6"></script>
+  <script src="reactor.js?v=7"></script>
+  <script src="panel-maestro-fx.js?v=7"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

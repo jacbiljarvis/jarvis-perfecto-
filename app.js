@@ -1391,6 +1391,8 @@
     const scroll = panel.querySelector(".pm-scroll");
     if (scroll) scroll.scrollTop = 0;
     renderMasterPanel();
+    window.jarvisMasterFX?.start?.();
+    window.jarvisMasterFX?.pulse?.();
     playChime(340, 880, 0.22);
     vibrate(20);
     window.jarvisFX?.pulse?.(0.5, 0.22);
@@ -1403,6 +1405,7 @@
     const confirmBd = $("pm-confirm-backdrop");
     masterOpen = false;
     pmConfirmAction = null;
+    window.jarvisMasterFX?.stop?.();
     if (addForm) addForm.hidden = true;
     if (confirmBd) confirmBd.hidden = true;
     if (panel) panel.hidden = true;
@@ -1484,6 +1487,12 @@
     return s;
   }
 
+  function getUserInitials(name) {
+    const parts = (name || "J").trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+
   function renderMasterPanel() {
     const all = getAllUsersMerged();
     const total = all.length;
@@ -1493,13 +1502,38 @@
     const activeJarvisCount = all.filter((u) => !u.jarvisOff && !u.blocked).length;
     const totalMemItems = all.reduce((sum, u) => sum + (Number(u.memCount) || 0), 0);
     const totalMemKB = Math.round(all.reduce((sum, u) => sum + (Number(u.memKB) || 0), 0) * 10) / 10;
+    const avgEnergy = total
+      ? Math.round(all.reduce((sum, u) => sum + Math.max(0, Math.min(100, Number(u.energy) || 0)), 0) / total)
+      : 0;
+    const healthPct = total ? Math.round((activeJarvisCount / total) * 100) : 100;
+    const memPct = Math.min(98, Math.max(12, Math.round((totalMemKB / Math.max(60, total * 20)) * 100)));
 
     if ($("pm-stat-total")) $("pm-stat-total").textContent = String(total);
     if ($("pm-stat-pro")) $("pm-stat-pro").textContent = String(proCount);
     if ($("pm-stat-free")) $("pm-stat-free").textContent = String(freeCount);
     if ($("pm-stat-blocked")) $("pm-stat-blocked").textContent = String(blockedCount);
-    if ($("pm-summary-mem")) $("pm-summary-mem").textContent = `Memoria total: ${totalMemItems} ítems · ${totalMemKB} KB`;
+    if ($("pm-summary-mem")) $("pm-summary-mem").textContent = `Memoria: ${totalMemItems} ítems · ${totalMemKB} KB`;
     if ($("pm-summary-on")) $("pm-summary-on").textContent = `JARVIS activos: ${activeJarvisCount}/${total}`;
+
+    const pctOf = (n) => (total ? `${Math.max(8, Math.round((n / total) * 100))}%` : "0%");
+    if ($("pm-bar-total")) $("pm-bar-total").style.width = total ? "100%" : "0%";
+    if ($("pm-bar-pro")) $("pm-bar-pro").style.width = proCount ? pctOf(proCount) : "0%";
+    if ($("pm-bar-free")) $("pm-bar-free").style.width = freeCount ? pctOf(freeCount) : "0%";
+    if ($("pm-bar-blocked")) $("pm-bar-blocked").style.width = blockedCount ? pctOf(blockedCount) : "0%";
+
+    window.jarvisMasterFX?.updateTelemetry?.({
+      total,
+      pro: proCount,
+      free: freeCount,
+      blocked: blockedCount,
+      activeJarvis: activeJarvisCount,
+      avgEnergy,
+      totalMemItems,
+      totalMemKB,
+      healthPct,
+      memPct,
+      energyPct: avgEnergy
+    });
 
     const q = pmSearch.trim().toLowerCase();
     const filtered = all.filter((u) => {
@@ -1509,6 +1543,10 @@
       if (q && !u.name.toLowerCase().includes(q)) return false;
       return true;
     });
+
+    if ($("pm-users-count")) {
+      $("pm-users-count").textContent = `${filtered.length} de ${total}`;
+    }
 
     const listEl = $("pm-users-list");
     if (!listEl) return;
@@ -1522,12 +1560,36 @@
       return;
     }
 
+    const ownerPhoto = read("foto", "");
+
     filtered.forEach((u) => {
       const card = document.createElement("article");
-      card.className = `pm-user-card${u.plan === "pro" ? " is-pro" : ""}${u.blocked ? " is-blocked" : ""}`;
+      card.className = `pm-user-card${u.plan === "pro" ? " is-pro" : " is-free"}${u.blocked ? " is-blocked" : ""}`;
 
+      // Top row: avatar orb + identity + live status + optional delete
       const top = document.createElement("div");
       top.className = "pm-user-top";
+
+      const avatarWrap = document.createElement("div");
+      avatarWrap.className = `pm-u-avatar${u.plan === "pro" ? " is-pro" : ""}${u.blocked ? " is-blocked" : ""}`;
+      if (u.isCurrent && ownerPhoto) {
+        const img = document.createElement("img");
+        img.src = ownerPhoto;
+        img.alt = u.name;
+        avatarWrap.append(img);
+      } else {
+        const mono = document.createElement("span");
+        mono.textContent = getUserInitials(u.name);
+        avatarWrap.append(mono);
+      }
+      if (u.plan === "pro" && !u.blocked) {
+        const crown = document.createElement("i");
+        crown.className = "pm-u-crown";
+        crown.setAttribute("aria-hidden", "true");
+        crown.innerHTML = `<svg viewBox="0 0 24 24"><path d="M3 18h18l-1.5-10-4.5 4L12 5l-3 7-4.5-4z"/></svg>`;
+        avatarWrap.append(crown);
+      }
+
       const idWrap = document.createElement("div");
       idWrap.className = "pm-user-id";
       const nameRow = document.createElement("div");
@@ -1537,10 +1599,34 @@
       nameRow.append(nameStrong);
       if (u.isCurrent) nameRow.append(makeTag("TÚ", "pm-tag-you"));
       nameRow.append(makeTag(u.plan === "pro" ? "PRO" : "GRATIS", u.plan === "pro" ? "pm-tag-pro" : "pm-tag-free"));
-      if (u.blocked) nameRow.append(makeTag("BLOQUEADO", "pm-tag-blocked"));
-      if (u.jarvisOff) nameRow.append(makeTag("JARVIS OFF", "pm-tag-off"));
+      if (u.jarvisOff && !u.blocked) nameRow.append(makeTag("OFF", "pm-tag-off"));
       idWrap.append(nameRow);
-      top.append(idWrap);
+
+      const handleLine = document.createElement("span");
+      handleLine.className = "pm-user-handle";
+      const slug = (u.name || "usuario")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "") || "usuario";
+      handleLine.textContent = `${slug}@jarvis`;
+      idWrap.append(handleLine);
+
+      const rightWrap = document.createElement("div");
+      rightWrap.className = "pm-user-right";
+
+      const statusBadge = document.createElement("span");
+      if (u.blocked) {
+        statusBadge.className = "pm-u-status is-blocked";
+        statusBadge.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Bloqueado`;
+      } else if (u.jarvisOff) {
+        statusBadge.className = "pm-u-status is-off";
+        statusBadge.innerHTML = `<i></i>Apagado`;
+      } else {
+        statusBadge.className = "pm-u-status is-ok";
+        statusBadge.innerHTML = `<i></i>Activo`;
+      }
+      rightWrap.append(statusBadge);
 
       if (!u.isCurrent) {
         const delBtn = document.createElement("button");
@@ -1553,22 +1639,56 @@
           `¿Quitar a "${u.name}" del registro local?`,
           () => deleteUserRecord(u.id)
         );
-        top.append(delBtn);
+        rightWrap.append(delBtn);
       }
+
+      top.append(avatarWrap, idWrap, rightWrap);
+
+      // Holographic telemetry meters row (Memoria / Energía / Nivel)
+      const memPctUser = Math.min(100, Math.max(4, Math.round(((Number(u.memCount) || 0) / 140) * 100)));
+      const energyPctUser = Math.min(100, Math.max(0, Number(u.energy) || 0));
+      const lvlPctUser = Math.min(100, Math.max(6, Math.round(((Number(u.level) || 1) / 12) * 100)));
 
       const metrics = document.createElement("div");
       metrics.className = "pm-user-metrics";
       const mMem = document.createElement("div");
-      mMem.className = "pm-metric";
-      mMem.innerHTML = `<span>Memoria</span><strong>${u.memCount} · ${u.memKB} KB</strong>`;
+      mMem.className = "pm-metric pm-m-blue";
+      mMem.innerHTML = `
+        <div class="pm-m-top">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-5 0"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 5 0"/><path d="M7 8a3 3 0 0 0 0 6M17 8a3 3 0 0 1 0 6"/></svg>
+          <span>Memoria</span>
+          <strong>${u.memCount}</strong>
+        </div>
+        <div class="pm-m-bar"><b style="width:${memPctUser}%"></b></div>
+        <small>${u.memKB} KB</small>
+      `;
+
       const mEn = document.createElement("div");
-      mEn.className = "pm-metric";
-      mEn.innerHTML = `<span>Energía</span><strong>${u.energy}%</strong>`;
+      mEn.className = "pm-metric pm-m-gold";
+      mEn.innerHTML = `
+        <div class="pm-m-top">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 3 14h8l-1 8 10-12h-8z"/></svg>
+          <span>Energía</span>
+          <strong>${energyPctUser}%</strong>
+        </div>
+        <div class="pm-m-bar"><b style="width:${energyPctUser}%"></b></div>
+        <small>Reactor</small>
+      `;
+
       const mLv = document.createElement("div");
-      mLv.className = "pm-metric";
-      mLv.innerHTML = `<span>Nivel</span><strong>NVL ${u.level}</strong>`;
+      mLv.className = "pm-metric pm-m-level";
+      mLv.innerHTML = `
+        <div class="pm-m-top">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-5M10 20v-9M16 20V7M22 20V4"/></svg>
+          <span>Nivel</span>
+          <strong>Nv. ${u.level}</strong>
+        </div>
+        <div class="pm-m-bar"><b style="width:${lvlPctUser}%"></b></div>
+        <small>${u.plan === "pro" ? "PRO" : "Base"}</small>
+      `;
       metrics.append(mMem, mEn, mLv);
 
+      // Owner controls
       const actions = document.createElement("div");
       actions.className = "pm-user-actions";
 
@@ -1579,6 +1699,7 @@
       btnBlock.onclick = () => {
         const applyBlock = () => {
           updateUserRecord(u.id, (rec) => ({ ...rec, blocked: !rec.blocked }));
+          window.jarvisMasterFX?.pulse?.();
           toast(u.blocked ? `${u.name} desbloqueado` : `${u.name} bloqueado`);
         };
         if (u.isCurrent && !u.blocked) {
@@ -1595,6 +1716,7 @@
       btnPower.onclick = () => {
         const applyPower = () => {
           updateUserRecord(u.id, (rec) => ({ ...rec, jarvisOff: !rec.jarvisOff }));
+          window.jarvisMasterFX?.pulse?.();
           toast(u.jarvisOff ? `JARVIS encendido para ${u.name}` : `JARVIS apagado para ${u.name}`);
         };
         if (u.isCurrent && !u.jarvisOff) {
@@ -1610,6 +1732,7 @@
       btnPlan.textContent = u.plan === "pro" ? "Pasar a Gratis" : "Dar PRO gratis";
       btnPlan.onclick = () => {
         updateUserRecord(u.id, (rec) => ({ ...rec, plan: rec.plan === "pro" ? "free" : "pro" }));
+        window.jarvisMasterFX?.pulse?.();
         toast(u.plan === "pro" ? `${u.name} pasó a plan Gratis` : `${u.name} ahora tiene PRO gratis`);
       };
 
@@ -1654,13 +1777,51 @@
 
   $("pm-btn-exit")?.addEventListener("click", closeMasterPanel);
   $("pm-btn-lock-exit")?.addEventListener("click", closeMasterPanel);
+  $("pm-dock-exit")?.addEventListener("click", closeMasterPanel);
   $("pm-btn-change-pin")?.addEventListener("click", () => openPinGate("change-old"));
+
+  $("pm-dock-pulse")?.addEventListener("click", () => {
+    window.jarvisMasterFX?.pulse?.();
+    playChime(380, 920, 0.18);
+    vibrate(14);
+  });
+
+  document.querySelectorAll("[data-pm-jump]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.getAttribute("data-pm-jump");
+      const target = targetId ? $(targetId) : null;
+      const scroll = $("pm-scroll");
+      document.querySelectorAll("[data-pm-jump]").forEach((b) => {
+        b.classList.toggle("is-active", b === btn);
+      });
+      if (targetId === "pm-top" && scroll) {
+        scroll.scrollTo({ top: 0, behavior: "smooth" });
+      } else if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      playChime(440, 620, 0.06);
+    });
+  });
+
+  $("pm-btn-reset-filter")?.addEventListener("click", () => {
+    pmFilter = "all";
+    pmSearch = "";
+    if ($("pm-search")) $("pm-search").value = "";
+    document.querySelectorAll("[data-pm-filter]").forEach((c) => {
+      c.classList.toggle("is-active", c.dataset.pmFilter === "all");
+    });
+    renderMasterPanel();
+    $("pm-users-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
 
   $("pm-btn-add-user")?.addEventListener("click", () => {
     const form = $("pm-add-form");
     if (!form) return;
     form.hidden = !form.hidden;
-    if (!form.hidden) $("pm-add-name")?.focus();
+    if (!form.hidden) {
+      $("pm-users-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      $("pm-add-name")?.focus();
+    }
   });
 
   $("pm-add-cancel")?.addEventListener("click", () => {
@@ -1697,6 +1858,7 @@
     const form = $("pm-add-form");
     if (form) form.hidden = true;
     renderMasterPanel();
+    window.jarvisMasterFX?.pulse?.();
     toast(`Usuario "${name}" agregado`);
   });
 
@@ -1724,6 +1886,6 @@
   goTo(location.hash && SCREENS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "reactor", true);
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("service-worker.js?v=6").catch(() => {});
+    navigator.serviceWorker.register("service-worker.js?v=7").catch(() => {});
   }
 })();
