@@ -123,18 +123,31 @@ async function ensureChatForContact(env, contactId) {
 }
 
 const AGENT_DEPARTMENTS = [
-  { id: "ventas", name: "Ventas", captainTask: "Detectar oportunidades y preparar borradores de cierre.", leaders: ["Prospección", "Cierres"], workerTask: "Revisar mensajes recientes y preparar borradores para aprobación." },
-  { id: "dinero", name: "Dinero", captainTask: "Consolidar ingresos y cuentas por cobrar.", leaders: ["Ingresos", "Cobros"], workerTask: "Mantener registros financieros; no contactar ni cobrar sin aprobación." },
-  { id: "recordatorios", name: "Recordatorios", captainTask: "Vigilar pendientes y preparar avisos con un día de anticipación.", leaders: ["Agenda", "Avisos previos"], workerTask: "Detectar recordatorios para mañana; nunca generar aviso el mismo día." },
-  { id: "contactos", name: "Contactos", captainTask: "Mantener la agenda y destacar contactos relevantes.", leaders: ["Calidad de datos", "Relaciones"], workerTask: "Revisar datos y actividad reciente sin borrar ni modificar contactos." },
-  { id: "chats", name: "Chats", captainTask: "Resumir conversaciones y detectar mensajes por responder.", leaders: ["Bandeja de entrada", "Seguimiento"], workerTask: "Revisar conversaciones y proponer respuestas para aprobación." },
-  { id: "seguridad", name: "Seguridad", captainTask: "Vigilar controles de acceso y aprobación humana.", leaders: ["Accesos", "Políticas"], workerTask: "Comprobar el flujo de permisos; no ejecutar envíos externos." },
-  { id: "sistema", name: "Sistema", captainTask: "Vigilar disponibilidad del Worker y D1.", leaders: ["Worker", "Base de datos"], workerTask: "Revisar integridad y disponibilidad de los componentes." },
-  { id: "reportes", name: "Reportes", captainTask: "Preparar resúmenes para las 07:00 y 21:00 de Managua.", leaders: ["Resumen matutino", "Resumen nocturno"], workerTask: "Preparar únicamente el resumen de su turno y archivarlo en D1." },
-  { id: "ideas", name: "Ideas", captainTask: "Preparar una idea de negocio diaria, sin ejecutarla.", leaders: ["Investigación", "Oportunidades"], workerTask: "Preparar una idea concreta y dejarla pendiente de aprobación." },
-  { id: "limpieza", name: "Limpieza", captainTask: "Detectar duplicados y problemas de calidad sin borrar datos.", leaders: ["Duplicados", "Normalización"], workerTask: "Reportar posibles duplicados; no editar ni borrar registros." },
-  { id: "control", name: "Control", captainTask: "Coordinar a los 22 líderes y 77 trabajadores de D1; vigilar los 10 extras visuales del Panel.", leaders: ["Actividad", "Aprobaciones"], workerTask: "Revisar estado y cola; pausar solo por orden del Dueño." },
+  { id: "ventas", name: "Ventas", workerCount: 16, leaders: ["Prospección", "Cierres", "Seguimiento", "Retención"], workerTask: "Revisar oportunidades y preparar borradores para aprobación." },
+  { id: "marketing", name: "Marketing", workerCount: 14, leaders: ["Contenido", "Campañas", "Marca", "Analítica"], workerTask: "Preparar materiales y analizar resultados; no publicar sin aprobación." },
+  { id: "finanzas", name: "Finanzas", workerCount: 15, leaders: ["Ingresos", "Cobros", "Presupuestos", "Control financiero"], workerTask: "Mantener registros financieros; no cobrar ni mover dinero." },
+  { id: "operaciones", name: "Operaciones", workerCount: 16, leaders: ["Procesos", "Agenda", "Calidad", "Logística", "Soporte"], workerTask: "Revisar procesos y pendientes sin ejecutar acciones externas." },
+  { id: "tecnologia", name: "Tecnología", workerCount: 16, leaders: ["Worker", "Base de datos", "Automatización", "Infraestructura", "Seguridad"], workerTask: "Vigilar integridad y disponibilidad de los componentes." },
 ];
+const LEGACY_AGENT_DEPARTMENT_IDS = [
+  "ventas", "dinero", "recordatorios", "contactos", "chats", "seguridad",
+  "sistema", "reportes", "ideas", "limpieza", "control",
+];
+const AGENT_TASK_WORKERS = {
+  ventas: "worker-ventas-01",
+  recordatorios: "worker-sistema-04",
+  ideas: "worker-recordatorios-03",
+  reportes: "worker-reportes-01",
+};
+const CAPTAIN_TASK = "Coordinar 22 líderes y 77 trabajadores en cinco áreas; preparar el resumen para el Dueño.";
+const PANEL_EXTRA_AGENTS = Array.from({ length: 10 }, (_, index) => ({
+  id: `panel-extra-${String(index + 1).padStart(2, "0")}`,
+  nombre: `Auxiliar del Panel ${String(index + 1).padStart(2, "0")}`,
+  area: "Soporte del Panel",
+  rango: "extra_panel",
+  tarea: "Elemento informativo del Panel; no es una fila D1 y no ejecuta tareas.",
+  estado: "informativo",
+}));
 
 let agentSetupPromise = null;
 
@@ -192,26 +205,37 @@ async function ensureAgentTables(env) {
       const seed = [{
         id: "cap-control",
         name: "Capitán JARVIS",
-        area: "Control",
+        area: "Oficina Principal",
         boss: null,
         rank: "capitan",
-        task: AGENT_DEPARTMENTS.find((dept) => dept.id === "control").captainTask,
+        task: CAPTAIN_TASK,
       }];
-      const seedTaskMigrations = [];
+      const legacyLeaderIds = LEGACY_AGENT_DEPARTMENT_IDS.flatMap((id) => [1, 2].map((index) => `lead-${id}-${index}`));
+      const legacyWorkerIds = LEGACY_AGENT_DEPARTMENT_IDS.flatMap((id) =>
+        Array.from({ length: 7 }, (_, index) => `worker-${id}-${String(index + 1).padStart(2, "0")}`));
+      let leaderOffset = 0;
+      let workerOffset = 0;
+      let workerNumber = 0;
       for (const dept of AGENT_DEPARTMENTS) {
-        for (let leaderIndex = 0; leaderIndex < 2; leaderIndex += 1) {
-          const leaderId = `lead-${dept.id}-${leaderIndex + 1}`;
-          const legacyTask = `Supervisar ${dept.leaders[leaderIndex].toLowerCase()} y reportar al Capitán ${dept.name}.`;
-          const task = `Supervisar ${dept.leaders[leaderIndex].toLowerCase()} y reportar a JARVIS.`;
-          seed.push({ id: leaderId, name: `${dept.leaders[leaderIndex]} · ${dept.name}`, area: dept.name, boss: "cap-control", rank: "lider", task });
-          seedTaskMigrations.push(env.DB.prepare("UPDATE agents SET tarea=? WHERE id=? AND tarea=?")
-            .bind(task, leaderId, legacyTask));
-          const workersUnderLeader = leaderIndex === 0 ? 4 : 3;
-          for (let workerIndex = 1; workerIndex <= workersUnderLeader; workerIndex += 1) {
-            const workerNum = (leaderIndex === 0 ? 0 : 4) + workerIndex;
+        const baseTeamSize = Math.floor(dept.workerCount / dept.leaders.length);
+        const extraWorkers = dept.workerCount % dept.leaders.length;
+        for (let leaderIndex = 0; leaderIndex < dept.leaders.length; leaderIndex += 1) {
+          const leaderId = legacyLeaderIds[leaderOffset++];
+          const workersUnderLeader = baseTeamSize + (leaderIndex < extraWorkers ? 1 : 0);
+          const task = `Supervisar ${workersUnderLeader} trabajadores de ${dept.name} y reportar al Capitán JARVIS.`;
+          seed.push({
+            id: leaderId,
+            name: `Líder ${dept.leaders[leaderIndex]} · ${dept.name}`,
+            area: dept.name,
+            boss: "cap-control",
+            rank: "lider",
+            task,
+          });
+          for (let workerIndex = 0; workerIndex < workersUnderLeader; workerIndex += 1) {
+            workerNumber += 1;
             seed.push({
-              id: `worker-${dept.id}-${String(workerNum).padStart(2, "0")}`,
-              name: `Trabajador ${workerNum} · ${dept.name}`,
+              id: legacyWorkerIds[workerOffset++],
+              name: `Trabajador ${String(workerNumber).padStart(2, "0")} · ${dept.name}`,
               area: dept.name,
               boss: leaderId,
               rank: "trabajador",
@@ -220,26 +244,32 @@ async function ensureAgentTables(env) {
           }
         }
       }
-      if (seed.length !== 100) throw new Error(`Jerarquía inválida: se esperaban 100 roles D1 y se generaron ${seed.length}.`);
+      if (seed.length !== 100 || leaderOffset !== 22 || workerOffset !== 77) {
+        throw new Error(`Jerarquía inválida: se esperaban 1 capitán, 22 líderes y 77 trabajadores; seed generado ${seed.length}.`);
+      }
       const seedStatements = seed.map((agent) => env.DB.prepare(
-        `INSERT OR IGNORE INTO agents (id, nombre, area, jefe_directo_id, rango, tarea)
-         VALUES (?, ?, ?, ?, ?, ?)`
+        `INSERT INTO agents (id, nombre, area, jefe_directo_id, rango, tarea)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           nombre=excluded.nombre, area=excluded.area, jefe_directo_id=excluded.jefe_directo_id,
+           rango=excluded.rango, tarea=excluded.tarea, updated_at=datetime('now')
+         WHERE agents.nombre IS NOT excluded.nombre OR agents.area IS NOT excluded.area
+           OR agents.jefe_directo_id IS NOT excluded.jefe_directo_id OR agents.rango IS NOT excluded.rango
+           OR agents.tarea IS NOT excluded.tarea`
       ).bind(agent.id, agent.name, agent.area, agent.boss, agent.rank, agent.task));
       for (let offset = 0; offset < seedStatements.length; offset += 50) {
         await env.DB.batch(seedStatements.slice(offset, offset + 50));
       }
-      const leaderIds = AGENT_DEPARTMENTS.flatMap((dept) => [1, 2].map((index) => `lead-${dept.id}-${index}`));
       const migration = [
-        env.DB.prepare(`UPDATE agents SET nombre='Capitán JARVIS', area='Control', tarea=?
-          WHERE id='cap-control' AND rango='capitan'`).bind(AGENT_DEPARTMENTS.find((dept) => dept.id === "control").captainTask),
-        env.DB.prepare(`UPDATE agents SET jefe_directo_id='cap-control'
-          WHERE rango='lider' AND id IN (${leaderIds.map(() => "?").join(",")})`).bind(...leaderIds),
-        ...seedTaskMigrations,
+        env.DB.prepare(`UPDATE agents SET nombre='Capitán JARVIS', area='Oficina Principal', tarea=?
+          WHERE id='cap-control' AND rango='capitan' AND
+          (nombre IS NOT 'Capitán JARVIS' OR area IS NOT 'Oficina Principal' OR tarea IS NOT ?)`)
+          .bind(CAPTAIN_TASK, CAPTAIN_TASK),
       ];
-      for (const dept of AGENT_DEPARTMENTS) {
-        if (dept.id === "control") continue;
-        const oldCaptainId = `cap-${dept.id}`;
-        const deptLeaderIds = [1, 2].map((index) => `lead-${dept.id}-${index}`);
+      for (const oldDepartmentId of LEGACY_AGENT_DEPARTMENT_IDS) {
+        if (oldDepartmentId === "control") continue;
+        const oldCaptainId = `cap-${oldDepartmentId}`;
+        const deptLeaderIds = [1, 2].map((index) => `lead-${oldDepartmentId}-${index}`);
         migration.push(
           env.DB.prepare(`UPDATE agents SET estado='paused'
             WHERE id IN (?, ?) AND EXISTS (SELECT 1 FROM agents WHERE id=? AND estado='paused')`)
@@ -283,11 +313,14 @@ async function agentChainIsActive(env, workerId) {
 async function getAgentDashboard(env) {
   await ensureAgentTables(env);
   const [
-    agentsResult, earnedResult, owedResult, owedEntriesResult, pendingResult,
+    agentsResult, agentDailyValuesResult, earnedResult, owedResult, owedEntriesResult, pendingResult,
     tomorrowResult, contactsResult, chatsResult, messagesResult, proposalsResult,
-    reportsResult, notificationsResult, ideaResult, duplicateResult, topContactsResult,
+    reportsResult, notificationsResult, ideaResult,
   ] = await Promise.all([
     env.DB.prepare("SELECT id, nombre, area, jefe_directo_id, rango, tarea, valor_generado, estado FROM agents ORDER BY CASE rango WHEN 'capitan' THEN 0 WHEN 'lider' THEN 1 ELSE 2 END, area, id").all(),
+    env.DB.prepare(`SELECT agent_id, currency, SUM(amount) AS total FROM agent_finances
+      WHERE kind='income' AND agent_id IS NOT NULL AND date(created_at,'-6 hours')=date('now','-6 hours')
+      GROUP BY agent_id, currency`).all(),
     env.DB.prepare("SELECT currency, COALESCE(SUM(amount),0) AS total FROM agent_finances WHERE kind='income' AND date(created_at,'-6 hours')=date('now','-6 hours') GROUP BY currency").all(),
     env.DB.prepare("SELECT currency, COALESCE(SUM(amount),0) AS total FROM agent_finances WHERE kind='receivable' AND paid=0 GROUP BY currency").all(),
     env.DB.prepare(`SELECT f.id, f.amount, f.currency, f.description, f.due_at, c.name AS contact_name
@@ -304,17 +337,19 @@ async function getAgentDashboard(env) {
     env.DB.prepare("SELECT report_date, slot, summary, created_at FROM agent_reports ORDER BY report_date DESC, CASE slot WHEN 'noche' THEN 1 ELSE 0 END DESC LIMIT 2").all(),
     env.DB.prepare("SELECT id, reminder_id, notify_on, title, due_at FROM agent_notifications WHERE notify_on=date('now','-6 hours') ORDER BY due_at").all(),
     env.DB.prepare("SELECT titulo, contenido FROM agent_proposals WHERE tipo='idea' AND date(created_at,'-6 hours')=date('now','-6 hours') ORDER BY id DESC LIMIT 1").first(),
-    env.DB.prepare("SELECT COUNT(*) AS n FROM (SELECT lower(trim(name)) FROM contacts GROUP BY lower(trim(name)) HAVING COUNT(*) > 1)").first(),
-    env.DB.prepare(`SELECT c.id, c.name, c.phone, COUNT(m.id) AS incoming_count, MAX(m.created_at) AS last_inbound
-      FROM contacts c LEFT JOIN chats ch ON ch.contact_id=c.id
-      LEFT JOIN messages m ON m.chat_id=ch.id AND m.direction='in'
-      GROUP BY c.id ORDER BY incoming_count DESC, last_inbound DESC LIMIT 3`).all(),
   ]);
   const agents = agentsResult?.results || [];
   const byId = new Map(agents.map((agent) => [agent.id, { ...agent, leaders: [], workers: [] }]));
+  const dailyValuesByAgent = new Map();
+  for (const row of agentDailyValuesResult?.results || []) {
+    if (!dailyValuesByAgent.has(row.agent_id)) dailyValuesByAgent.set(row.agent_id, {});
+    dailyValuesByAgent.get(row.agent_id)[row.currency] = Number(row.total) || 0;
+  }
   const roots = [];
   for (const agent of agents) {
     const node = byId.get(agent.id);
+    node.tarea_actual = agent.estado === "active" ? agent.tarea : "En pausa";
+    node.valor_generado_hoy = dailyValuesByAgent.get(agent.id) || {};
     if (agent.rango === "capitan") {
       node.operativo = agent.estado === "active";
       roots.push(node);
@@ -342,58 +377,46 @@ async function getAgentDashboard(env) {
     `Dinero: hoy ingresó C$${nzd(earnedToday.NIO)}; te deben C$${nzd(owed.NIO)}.`,
     `Prioridad: ${pendingReminders} recordatorios pendientes; ${reminderTomorrow.length} vencen mañana.`
   ];
-  const captains = AGENT_DEPARTMENTS.map((dept) => {
-    const departmentAgents = agents
-      .filter((agent) => agent.area === dept.name && agent.rango !== "capitan")
-      .map((agent) => byId.get(agent.id));
-    const captain = dept.id === "control" ? roots[0] : null;
-    const team = captain ? [captain, ...departmentAgents] : departmentAgents;
+  const areaReports = AGENT_DEPARTMENTS.map((dept) => {
+    const team = agents.filter((agent) => agent.area === dept.name).map((agent) => byId.get(agent.id));
     const active = team.filter((agent) => agent.operativo).length;
     let report;
-    switch (dept.name) {
-      case "Ventas": report = `${proposals.filter((proposal) => proposal.tipo === "venta").length} borradores por aprobar.`; break;
-      case "Dinero": report = `Hoy C$${nzd(earnedToday.NIO)} · por cobrar C$${nzd(owed.NIO)}.`; break;
-      case "Recordatorios": report = `${pendingReminders} pendientes · ${reminderTomorrow.length} para mañana.`; break;
-      case "Contactos": {
-        const activeNames = (topContactsResult?.results || []).filter((contact) => Number(contact.incoming_count) > 0).map((contact) => contact.name).join(", ");
-        report = `${Number(contactsResult?.n) || 0} contactos · activos por mensajes: ${activeNames || "sin actividad entrante"} · ${Number(duplicateResult?.n) || 0} posibles duplicados para revisar.`;
-        break;
-      }
-      case "Chats": report = `${Number(chatsResult?.n) || 0} chats · ${Number(messagesResult?.n) || 0} mensajes registrados.`; break;
-      case "Seguridad": report = "Ninguna acción externa se ejecuta sin aprobación explícita."; break;
-      case "Sistema": report = `${active}/${team.length} roles activos en su equipo.`; break;
-      case "Reportes": report = `${(reportsResult?.results || []).length} resúmenes recientes archivados.`; break;
-      case "Ideas": report = idea; break;
-      case "Limpieza": report = `${Number(duplicateResult?.n) || 0} grupos de nombres repetidos; requiere revisión manual.`; break;
-      default: report = `${agents.length} roles D1 · ${proposals.length} propuestas pendientes de aprobación.`;
+    switch (dept.id) {
+      case "ventas": report = `${proposals.filter((proposal) => proposal.tipo === "venta").length} borradores por aprobar.`; break;
+      case "finanzas": report = `Hoy C$${nzd(earnedToday.NIO)} · por cobrar C$${nzd(owed.NIO)}.`; break;
+      case "operaciones": report = `${pendingReminders} pendientes · ${reminderTomorrow.length} para mañana.`; break;
+      case "marketing": report = `${Number(messagesResult?.n) || 0} mensajes registrados para análisis.`; break;
+      default: report = `${active}/${team.length} activos · ${dept.leaders.length} líderes de área.`;
     }
     return {
-      id: captain?.id || `panel-extra-${dept.id}`,
-      nombre: captain?.nombre || `Extra del Panel · ${dept.name}`,
+      id: dept.id,
       area: dept.name,
+      lideres: dept.leaders.length,
+      trabajadores: dept.workerCount,
+      agentes_activos: active,
       reporte: report,
-      activos: active,
-      total: team.length,
-      extra_panel: !captain,
     };
   });
-  const panelExtras = AGENT_DEPARTMENTS.filter((dept) => dept.id !== "control").map((dept) => ({
-    id: `panel-extra-${dept.id}`,
-    nombre: `Extra del Panel · ${dept.name}`,
-    area: dept.name,
-    rango: "extra_panel",
-    tarea: dept.captainTask,
-    estado: "informativo",
-  }));
+  const captain = roots[0];
+  const captains = captain ? [{
+    id: captain.id,
+    nombre: captain.nombre,
+    area: captain.area,
+    reporte: `${agents.length} agentes en D1 · ${activeCount} activos · ${proposals.length} propuestas pendientes.`,
+    activos: activeCount,
+    total: agents.length,
+  }] : [];
   return {
     ok: true,
     ceo: "JARVIS CEO",
     resumen: ceoBrief,
     capitanes: captains,
+    reportes_areas: areaReports,
+    areas: areaReports,
     jerarquia: roots,
-    extras_panel: panelExtras,
+    extras_panel: PANEL_EXTRA_AGENTS,
     agentes_total: agents.length,
-    agentes_total_panel: agents.length + panelExtras.length,
+    agentes_total_panel: agents.length + PANEL_EXTRA_AGENTS.length,
     agentes_activos: activeCount,
     agentes_pausados: agents.length - activeCount,
     valor_generado: agents.reduce((sum, agent) => sum + (Number(agent.valor_generado) || 0), 0),
@@ -411,7 +434,7 @@ async function getAgentDashboard(env) {
 }
 
 async function createHotLeadProposals(env) {
-  if (!(await agentChainIsActive(env, "worker-ventas-01"))) return;
+  if (!(await agentChainIsActive(env, AGENT_TASK_WORKERS.ventas))) return;
   const inbound = await env.DB.prepare(`SELECT m.id, m.body, c.id AS contact_id, c.name
     FROM messages m JOIN chats ch ON ch.id=m.chat_id JOIN contacts c ON c.id=ch.contact_id
     WHERE m.direction='in' AND m.created_at >= datetime('now','-24 hours')
@@ -423,20 +446,20 @@ async function createHotLeadProposals(env) {
     const draft = `Hola ${firstName}, gracias por tu interés. Puedo ayudarte a avanzar con esto. ¿Te parece si coordinamos los detalles y el siguiente paso?`;
     await env.DB.prepare(`INSERT OR IGNORE INTO agent_proposals
       (agent_id, contact_id, tipo, titulo, contenido, source_key)
-      VALUES ('worker-ventas-01', ?, 'venta', ?, ?, ?)`)
-      .bind(message.contact_id, `Revisar oportunidad con ${message.name}`, draft, `sales-message-${message.id}`).run();
+      VALUES (?, ?, 'venta', ?, ?, ?)`)
+      .bind(AGENT_TASK_WORKERS.ventas, message.contact_id, `Revisar oportunidad con ${message.name}`, draft, `sales-message-${message.id}`).run();
   }
 }
 
 async function queueTomorrowReminders(env) {
-  if (!(await agentChainIsActive(env, "worker-recordatorios-01"))) return;
+  if (!(await agentChainIsActive(env, AGENT_TASK_WORKERS.recordatorios))) return;
   await env.DB.prepare(`INSERT OR IGNORE INTO agent_notifications (reminder_id, notify_on, title, due_at)
     SELECT id, date('now','-6 hours'), title, due_at FROM reminders
     WHERE done=0 AND date(due_at)=date('now','-6 hours','+1 day')`).run();
 }
 
 async function createDailyIdea(env) {
-  if (!(await agentChainIsActive(env, "worker-ideas-01"))) return;
+  if (!(await agentChainIsActive(env, AGENT_TASK_WORKERS.ideas))) return;
   const ideas = [
     ["Paquete de mantenimiento", "Ofrece mantenimiento mensual preventivo a clientes actuales con precio fijo y alcance claro."],
     ["Recuperación de clientes", "Contacta clientes inactivos con una revisión gratuita y una oferta de continuidad aprobada por ti."],
@@ -449,12 +472,12 @@ async function createDailyIdea(env) {
   const [title, content] = ideas[((dayNumber % ideas.length) + ideas.length) % ideas.length];
   await env.DB.prepare(`INSERT OR IGNORE INTO agent_proposals
     (agent_id, tipo, titulo, contenido, source_key)
-    VALUES ('worker-ideas-01', 'idea', ?, ?, ?)`)
-    .bind(title, content, `idea-${localDate}`).run();
+    VALUES (?, 'idea', ?, ?, ?)`)
+    .bind(AGENT_TASK_WORKERS.ideas, title, content, `idea-${localDate}`).run();
 }
 
 async function storeScheduledReport(env, slot) {
-  if (!(await agentChainIsActive(env, "worker-reportes-01"))) return;
+  if (!(await agentChainIsActive(env, AGENT_TASK_WORKERS.reportes))) return;
   const snapshot = await getAgentDashboard(env);
   const summary = JSON.stringify({ resumen: snapshot.resumen, capitanes: snapshot.capitanes.map(({ area, reporte }) => ({ area, reporte })) });
   const localDate = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -1082,6 +1105,16 @@ export default {
           if (!existing) return json({ error: "Agente no encontrado." }, 404, request);
           await env.DB.prepare("UPDATE agents SET estado='paused', updated_at=datetime('now') WHERE id=?").bind(id).run();
           return json({ ok: true, agent: { ...existing, estado: "paused" } }, 200, request);
+        }
+
+        const activateAgentMatch = path.match(/^\/api\/agents\/([^/]+)\/activar$/);
+        if (activateAgentMatch && method === "POST") {
+          await ensureAgentTables(env);
+          const id = decodeURIComponent(activateAgentMatch[1]);
+          const existing = await env.DB.prepare("SELECT id, nombre, estado FROM agents WHERE id=?").bind(id).first();
+          if (!existing) return json({ error: "Agente no encontrado." }, 404, request);
+          await env.DB.prepare("UPDATE agents SET estado='active', updated_at=datetime('now') WHERE id=?").bind(id).run();
+          return json({ ok: true, agent: { ...existing, estado: "active" } }, 200, request);
         }
 
         // ---- MASTER STATS (Panel Maestro oculto del dueño) ----

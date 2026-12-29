@@ -1706,62 +1706,149 @@
     return row;
   }
 
+  let pmAgentDirectory = new Map();
+  let pmCompanyAgents = [];
+  let pmCompanyMode = "isometric";
+  let pmCompanyRotation = -35;
+  let pmCompanyTilt = 52;
+  let pmCompanyZoom = 0.62;
+
+  function indexAgentDirectory(roots, extras) {
+    pmAgentDirectory = new Map();
+    pmCompanyAgents = [];
+    const visit = (agent) => {
+      pmAgentDirectory.set(agent.id, agent);
+      if (agent.rango !== "extra_panel") pmCompanyAgents.push(agent);
+      (agent.leaders || []).forEach(visit);
+      (agent.workers || []).forEach(visit);
+    };
+    roots.forEach(visit);
+    extras.forEach((agent) => pmAgentDirectory.set(agent.id, agent));
+    pmCompanyAgents.sort((a, b) => {
+      const order = { capitan: 0, lider: 1, trabajador: 2 };
+      return order[a.rango] - order[b.rango] || a.area.localeCompare(b.area) || a.nombre.localeCompare(b.nombre);
+    });
+  }
+
+  function agentProfileButton(agent, label = "FICHA") {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "pm-agent-state";
+    button.textContent = label;
+    button.setAttribute("aria-label", `Abrir ficha de ${agent.nombre}`);
+    button.addEventListener("click", () => openAgentProfile(agent));
+    return button;
+  }
+
+  function agentRowActions(agent) {
+    const actions = document.createElement("div");
+    actions.className = "pm-agent-row-actions";
+    actions.append(agentProfileButton(agent));
+    if (agent.rango !== "extra_panel") actions.append(agentPauseButton(agent));
+    return actions;
+  }
+
   function agentPauseButton(agent) {
     const button = document.createElement("button");
     button.type = "button";
     const paused = agent.estado === "paused";
     const blockedByBoss = !paused && !agent.operativo;
+    const action = paused ? "activar" : "pausar";
     button.className = paused || blockedByBoss ? "pm-agent-state is-paused" : "pm-agent-state";
-    button.textContent = paused ? "PAUSADO" : blockedByBoss ? "DETENIDO" : "PAUSAR";
-    button.disabled = paused || blockedByBoss;
-    if (!paused && !blockedByBoss) {
-      button.addEventListener("click", () => askPmConfirm(
-        "Pausar agente",
-        `¿Pausar ${agent.nombre}? No se ejecutarán nuevas tareas de este rol.`,
+    button.textContent = paused ? "ACTIVAR" : blockedByBoss ? "DETENIDO" : "PAUSAR";
+    button.disabled = blockedByBoss;
+    if (!blockedByBoss) {
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        askPmConfirm(
+        paused ? "Activar agente" : "Pausar agente",
+        `${paused ? "¿Activar" : "¿Pausar"} ${agent.nombre}? Los cambios solo actualizan su estado en D1.`,
         async () => {
           try {
-            await apiRequest(`/api/agents/${encodeURIComponent(agent.id)}/pausar`, { method: "POST", body: "{}" });
+            await apiRequest(`/api/agents/${encodeURIComponent(agent.id)}/${action}`, { method: "POST", body: "{}" });
             await refreshAgentPanel();
-            toast(`${agent.nombre} pausado`);
+            toast(`${agent.nombre}: ${paused ? "active" : "paused"}`);
           } catch (error) {
             setAgentPanelStatus(error.message, true);
           }
         }
-      ));
+        );
+      });
     }
     return button;
   }
 
-  function renderAgentTree(departments, extras = []) {
+  function openAgentProfile(agent) {
+    const backdrop = $("pm-agent-profile-backdrop");
+    if (!backdrop) return;
+    const boss = agent.rango === "extra_panel"
+      ? "Panel Maestro"
+      : pmAgentDirectory.get(agent.jefe_directo_id)?.nombre || "Dueño · Jacbil";
+    $("pm-agent-profile-name").textContent = agent.nombre;
+    $("pm-agent-profile-area").textContent = agent.area || "—";
+    $("pm-agent-profile-boss").textContent = boss;
+    $("pm-agent-profile-task").textContent = agent.tarea_actual || agent.tarea || "Sin tarea asignada";
+    $("pm-agent-profile-value").textContent = formatAgentMoney(agent.valor_generado_hoy || {});
+    $("pm-agent-profile-status").textContent = agent.rango === "extra_panel" ? "informativo" : agent.estado;
+    const toggle = $("pm-agent-profile-toggle");
+    if (toggle) {
+      toggle.hidden = agent.rango === "extra_panel";
+      toggle.dataset.agentId = agent.id;
+      toggle.textContent = agent.estado === "paused" ? "ACTIVAR" : "PAUSAR";
+      toggle.classList.toggle("is-paused", agent.estado === "paused");
+    }
+    backdrop.hidden = false;
+  }
+
+  function renderAgentTree(roots, extras = []) {
     const host = $("pm-agent-hierarchy");
     if (!host) return;
     host.replaceChildren();
-    departments.forEach((captain) => {
+    roots.forEach((captain) => {
       const dept = document.createElement("details");
-      dept.className = "pm-agent-department";
+      dept.className = "pm-agent-department pm-company-tree-root";
       const summary = document.createElement("summary");
       const title = document.createElement("strong");
-      title.textContent = `${captain.area} · ${captain.nombre}`;
+      title.textContent = `Oficina Principal · ${captain.nombre}`;
       const meta = document.createElement("span");
       const team = [captain, ...(captain.leaders || []), ...(captain.leaders || []).flatMap((leader) => leader.workers || [])];
       meta.textContent = `${team.filter((agent) => agent.operativo).length}/${team.length} activos`;
       summary.append(title, meta);
       dept.append(summary);
-      dept.append(agentListRow(captain.rango, captain.tarea, agentPauseButton(captain)));
+      dept.append(agentListRow("Capitán · D1", `${captain.tarea} · ${formatAgentMoney(captain.valor_generado_hoy)}`, agentRowActions(captain)));
+      const leadersByArea = new Map();
       (captain.leaders || []).forEach((leader) => {
-        const group = document.createElement("details");
-        group.className = "pm-agent-leader";
-        const leaderSummary = document.createElement("summary");
-        const leaderName = document.createElement("strong");
-        leaderName.textContent = leader.nombre;
-        const leaderMeta = document.createElement("span");
-        leaderMeta.textContent = `${(leader.workers || []).length} trabajadores`;
-        leaderSummary.append(leaderName, leaderMeta);
-        group.append(leaderSummary, agentListRow(leader.rango, leader.tarea, agentPauseButton(leader)));
-        (leader.workers || []).forEach((worker) => {
-          group.append(agentListRow(worker.nombre, `${worker.tarea} · valor ${formatAgentMoney({ NIO: worker.valor_generado })}`, agentPauseButton(worker)));
+        if (!leadersByArea.has(leader.area)) leadersByArea.set(leader.area, []);
+        leadersByArea.get(leader.area).push(leader);
+      });
+      leadersByArea.forEach((leaders, area) => {
+        const areaGroup = document.createElement("details");
+        areaGroup.className = "pm-agent-department pm-company-tree-area";
+        const areaSummary = document.createElement("summary");
+        const areaName = document.createElement("strong");
+        areaName.textContent = area;
+        const areaMeta = document.createElement("span");
+        areaMeta.textContent = `${leaders.length} gerentes`;
+        areaSummary.append(areaName, areaMeta);
+        areaGroup.append(areaSummary);
+        leaders.forEach((leader) => {
+          const group = document.createElement("details");
+          group.className = "pm-agent-leader";
+          group.dataset.leaderId = leader.id;
+          const leaderSummary = document.createElement("summary");
+          const leaderName = document.createElement("strong");
+          leaderName.textContent = leader.nombre;
+          const leaderMeta = document.createElement("span");
+          leaderMeta.textContent = `${(leader.workers || []).length} trabajadores`;
+          leaderSummary.append(leaderName, leaderMeta);
+          leaderSummary.addEventListener("click", () => openAgentProfile(leader));
+          group.append(leaderSummary, agentListRow(leader.tarea_actual || leader.tarea, `${formatAgentMoney(leader.valor_generado_hoy)} hoy`, agentRowActions(leader)));
+          (leader.workers || []).forEach((worker) => {
+            group.append(agentListRow(worker.nombre, `${worker.tarea_actual || worker.tarea} · ${formatAgentMoney(worker.valor_generado_hoy)} hoy`, agentRowActions(worker)));
+          });
+          areaGroup.append(group);
         });
-        dept.append(group);
+        dept.append(areaGroup);
       });
       host.append(dept);
     });
@@ -1776,13 +1863,261 @@
       summary.append(title, note);
       panelExtras.append(summary);
       extras.forEach((extra) => {
-        panelExtras.append(agentListRow(
-          extra.nombre,
-          `${extra.tarea} · Rol informativo, fuera de D1 y sin tareas autónomas.`
-        ));
+        panelExtras.append(agentListRow(extra.nombre, extra.tarea, agentProfileButton(extra)));
       });
       host.append(panelExtras);
     }
+  }
+
+  function renderCompanyScene(roots, areas, extras) {
+    const building = $("pm-company-building");
+    if (!building) return;
+    building.replaceChildren();
+    const captain = roots[0];
+    if (!captain) {
+      building.append(agentListRow("Sin jerarquía", "Conecta D1 para cargar la oficina."));
+      return;
+    }
+
+    const captainOffice = document.createElement("div");
+    captainOffice.className = "pm-company-captain-office";
+    const captainButton = agentProfileButton(captain, "FICHA DEL CAPITÁN");
+    captainButton.classList.add("pm-company-agent", "pm-company-agent-captain");
+    const captainLabel = document.createElement("span");
+    captainLabel.textContent = "OFICINA PRINCIPAL";
+    captainOffice.append(captainLabel, captainButton);
+    building.append(captainOffice);
+
+    const leadersByArea = new Map();
+    (captain.leaders || []).forEach((leader) => {
+      if (!leadersByArea.has(leader.area)) leadersByArea.set(leader.area, []);
+      leadersByArea.get(leader.area).push(leader);
+    });
+    const floor = document.createElement("div");
+    floor.className = "pm-company-floor";
+    areas.forEach((area) => {
+      const areaCard = document.createElement("article");
+      areaCard.className = "pm-company-area-building";
+      areaCard.dataset.sceneArea = area.id;
+      const heading = document.createElement("header");
+      heading.innerHTML = `<strong></strong><span></span>`;
+      heading.querySelector("strong").textContent = area.area;
+      heading.querySelector("span").textContent = `${area.lideres} gerencias · ${area.trabajadores} cubículos`;
+      const leaders = document.createElement("div");
+      leaders.className = "pm-company-leader-grid";
+      (leadersByArea.get(area.area) || []).forEach((leader) => {
+        const leaderOffice = document.createElement("section");
+        leaderOffice.className = "pm-company-leader-office";
+        const leaderButton = agentProfileButton(leader, "ABRIR");
+        leaderButton.classList.add("pm-company-agent", "pm-company-agent-leader");
+        leaderButton.addEventListener("click", () => leaderOffice.classList.toggle("is-expanded"));
+        const leaderName = document.createElement("strong");
+        leaderName.textContent = leader.nombre;
+        const leaderCount = document.createElement("small");
+        leaderCount.textContent = `${(leader.workers || []).length} trabajadores`;
+        leaderButton.replaceChildren(leaderName, leaderCount);
+        const workers = document.createElement("div");
+        workers.className = "pm-company-cubicles";
+        (leader.workers || []).forEach((worker) => {
+          const button = agentProfileButton(worker, worker.nombre.match(/\d+/)?.[0] || "W");
+          button.classList.add("pm-company-agent", "pm-company-agent-worker");
+          button.title = worker.nombre;
+          workers.append(button);
+        });
+        leaderOffice.append(leaderButton, workers);
+        leaders.append(leaderOffice);
+      });
+      areaCard.append(heading, leaders);
+      floor.append(areaCard);
+    });
+    building.append(floor);
+
+    const support = document.createElement("section");
+    support.className = "pm-company-support-floor";
+    const supportHeading = document.createElement("strong");
+    supportHeading.textContent = `${extras.length} auxiliares visuales del Panel`;
+    const supportList = document.createElement("div");
+    supportList.className = "pm-company-support-list";
+    extras.forEach((extra) => {
+      const button = agentProfileButton(extra, extra.nombre.slice(-2));
+      button.classList.add("pm-company-agent", "pm-company-agent-extra");
+      button.title = extra.nombre;
+      supportList.append(button);
+    });
+    support.append(supportHeading, supportList);
+    building.append(support);
+    updateCompanyCounters(roots, areas, extras);
+    applyCompanyTransform();
+  }
+
+  function updateCompanyCounters(roots, areas, extras) {
+    const leaders = roots.reduce((sum, root) => sum + (root.leaders || []).length, 0);
+    const workers = roots.reduce((sum, root) => sum + (root.leaders || []).reduce((n, leader) => n + (leader.workers || []).length, 0), 0);
+    if ($("pm-count-captains")) $("pm-count-captains").textContent = String(roots.length);
+    if ($("pm-count-leaders")) $("pm-count-leaders").textContent = String(leaders);
+    if ($("pm-count-workers")) $("pm-count-workers").textContent = String(workers);
+    if ($("pm-count-total")) $("pm-count-total").textContent = String(roots.length + leaders + workers + extras.length);
+    if ($("pm-company-view-total")) $("pm-company-view-total").textContent = `${roots.length + leaders + workers} en D1 + ${extras.length} del Panel`;
+  }
+
+  function renderCompanyAreas(areas) {
+    const host = $("pm-company-area-list");
+    if (!host) return;
+    host.replaceChildren();
+    areas.forEach((area) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "pm-company-area-summary";
+      card.dataset.areaCard = area.id;
+      const title = document.createElement("strong");
+      title.textContent = area.area;
+      const counts = document.createElement("span");
+      counts.textContent = `${area.lideres} líderes · ${area.trabajadores} trabajadores`;
+      const active = document.createElement("small");
+      active.textContent = `${area.agentes_activos}/${area.lideres + area.trabajadores} operativos`;
+      card.append(title, counts, active);
+      card.addEventListener("click", () => {
+        const target = [...document.querySelectorAll("[data-scene-area]")].find((item) => item.dataset.sceneArea === area.id);
+        target?.scrollIntoView({ behavior: "smooth", block: "center" });
+        target?.classList.add("is-highlighted");
+        window.setTimeout(() => target?.classList.remove("is-highlighted"), 1400);
+      });
+      host.append(card);
+    });
+  }
+
+  function renderAgentColleagues(filter = "") {
+    const host = $("pm-agent-colleague-list");
+    if (!host) return;
+    host.replaceChildren();
+    const normalized = filter.trim().toLocaleLowerCase("es");
+    const matches = pmCompanyAgents.filter((agent) => [
+      agent.nombre, agent.area, agent.tarea, agent.rango
+    ].some((value) => String(value || "").toLocaleLowerCase("es").includes(normalized)));
+    if (!matches.length) {
+      host.append(agentListRow("Sin resultados", "Prueba con otro nombre, área o tarea."));
+      return;
+    }
+    matches.forEach((agent) => {
+      const boss = pmAgentDirectory.get(agent.jefe_directo_id)?.nombre || "Dueño · Jacbil";
+      host.append(agentListRow(
+        agent.nombre,
+        `${agent.area} · ${agent.rango} · Jefe: ${boss} · ${formatAgentMoney(agent.valor_generado_hoy)} hoy`,
+        agentRowActions(agent)
+      ));
+    });
+  }
+
+  function applyCompanyTransform() {
+    const world = $("pm-company-world");
+    if (!world) return;
+    world.dataset.mode = pmCompanyMode;
+    const viewport = $("pm-company-viewport");
+    if (viewport) viewport.style.touchAction = pmCompanyMode === "floor" ? "pan-y" : "none";
+    if (viewport && !world.dataset.zoomed) {
+      pmCompanyZoom = Math.min(0.82, Math.max(0.3, viewport.clientWidth / 880));
+      world.dataset.zoomed = "true";
+    }
+    const tilt = pmCompanyMode === "floor" ? 0 : pmCompanyTilt;
+    const rotation = pmCompanyMode === "floor" ? 0 : pmCompanyRotation;
+    world.style.transform = `translate(-50%, -50%) perspective(1300px) rotateX(${tilt}deg) rotateZ(${rotation}deg) scale(${pmCompanyZoom})`;
+  }
+
+  function setupCompanyControls() {
+    document.querySelectorAll("[data-pm-side]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const targetId = button.dataset.pmSide;
+        const target = targetId ? $(targetId) : null;
+        if (targetId === "pm-dashboard") {
+          target?.scrollIntoView({ behavior: "smooth", block: "start" });
+        } else {
+          let parent = target;
+          while (parent) {
+            if (parent.tagName === "DETAILS") parent.open = true;
+            parent = parent.parentElement;
+          }
+          if (targetId === "pm-agent-hierarchy") {
+            target?.querySelectorAll(".pm-company-tree-root, .pm-company-tree-area").forEach((item) => { item.open = true; });
+          }
+          target?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+        document.querySelectorAll("[data-pm-side]").forEach((item) => {
+          const active = item === button;
+          item.classList.toggle("is-active", active);
+          if (active) item.setAttribute("aria-current", "page");
+          else item.removeAttribute("aria-current");
+        });
+      });
+    });
+    document.querySelectorAll("[data-company-mode]").forEach((button) => {
+      button.addEventListener("click", () => {
+        pmCompanyMode = button.dataset.companyMode === "floor" ? "floor" : "isometric";
+        document.querySelectorAll("[data-company-mode]").forEach((item) => item.classList.toggle("is-active", item === button));
+        applyCompanyTransform();
+      });
+    });
+    document.querySelectorAll("[data-company-zoom]").forEach((button) => {
+      button.addEventListener("click", () => {
+        if (pmCompanyMode === "floor") return;
+        pmCompanyZoom = Math.max(0.3, Math.min(1.35, pmCompanyZoom + (button.dataset.companyZoom === "in" ? 0.1 : -0.1)));
+        const world = $("pm-company-world");
+        if (world) world.dataset.zoomed = "true";
+        applyCompanyTransform();
+      });
+    });
+    const viewport = $("pm-company-viewport");
+    viewport?.addEventListener("pointerdown", (event) => {
+      if (event.target.closest("button")) return;
+      viewport.setPointerCapture(event.pointerId);
+      viewport.dataset.dragX = String(event.clientX);
+      viewport.dataset.dragY = String(event.clientY);
+      viewport.dataset.dragRotation = String(pmCompanyRotation);
+      viewport.dataset.dragTilt = String(pmCompanyTilt);
+      viewport.classList.add("is-dragging");
+    });
+    viewport?.addEventListener("pointermove", (event) => {
+      if (!viewport.classList.contains("is-dragging")) return;
+      const dx = event.clientX - Number(viewport.dataset.dragX || 0);
+      const dy = event.clientY - Number(viewport.dataset.dragY || 0);
+      pmCompanyRotation = Number(viewport.dataset.dragRotation || -35) + dx * 0.35;
+      pmCompanyTilt = Math.max(28, Math.min(68, Number(viewport.dataset.dragTilt || 52) - dy * 0.22));
+      applyCompanyTransform();
+    });
+    const releaseDrag = () => viewport?.classList.remove("is-dragging");
+    viewport?.addEventListener("pointerup", releaseDrag);
+    viewport?.addEventListener("pointercancel", releaseDrag);
+    viewport?.addEventListener("wheel", (event) => {
+      if (pmCompanyMode === "floor") return;
+      event.preventDefault();
+      pmCompanyZoom = Math.max(0.34, Math.min(1.35, pmCompanyZoom + (event.deltaY < 0 ? 0.06 : -0.06)));
+      const world = $("pm-company-world");
+      if (world) world.dataset.zoomed = "true";
+      applyCompanyTransform();
+    }, { passive: false });
+
+    $("pm-agent-search")?.addEventListener("input", (event) => renderAgentColleagues(event.currentTarget.value));
+    $("pm-agent-profile-close")?.addEventListener("click", () => { $("pm-agent-profile-backdrop").hidden = true; });
+    $("pm-agent-profile-backdrop")?.addEventListener("click", (event) => {
+      if (event.target === event.currentTarget) event.currentTarget.hidden = true;
+    });
+    $("pm-agent-profile-toggle")?.addEventListener("click", () => {
+      const button = $("pm-agent-profile-toggle");
+      const agent = pmAgentDirectory.get(button?.dataset.agentId);
+      if (!agent) return;
+      const paused = agent.estado === "paused";
+      askPmConfirm(
+        paused ? "Activar agente" : "Pausar agente",
+        `${paused ? "¿Activar" : "¿Pausar"} ${agent.nombre}? El cambio solo actualiza su estado en D1.`,
+        async () => {
+          try {
+            await apiRequest(`/api/agents/${encodeURIComponent(agent.id)}/${paused ? "activar" : "pausar"}`, { method: "POST", body: "{}" });
+            $("pm-agent-profile-backdrop").hidden = true;
+            await refreshAgentPanel();
+            toast(`${agent.nombre}: ${paused ? "active" : "paused"}`);
+          } catch (error) { setAgentPanelStatus(error.message, true); }
+        }
+      );
+    });
   }
 
   function setAgentPanelStatus(message, isError = false) {
@@ -1900,15 +2235,19 @@
         memPct: Math.min(98, Math.max(12, data.propuestas?.length || 12)),
         energyPct: data.agentes_total ? Math.round((data.agentes_activos / data.agentes_total) * 100) : 0
       });
+      indexAgentDirectory(data.jerarquia || [], data.extras_panel || []);
       renderAgentProposals(data.propuestas || []);
       renderAgentTree(data.jerarquia || [], data.extras_panel || []);
+      renderCompanyScene(data.jerarquia || [], data.areas || [], data.extras_panel || []);
+      renderCompanyAreas(data.areas || []);
+      renderAgentColleagues($("pm-agent-search")?.value || "");
       renderAgentReports(data.reportes || []);
       const captains = $("pm-captain-reports");
       if (captains) {
         captains.replaceChildren();
-        (data.capitanes || []).forEach((captain) => captains.append(agentListRow(
-          `${captain.area} · ${captain.nombre}`,
-          `${captain.extra_panel ? "Extra informativo · " : ""}${captain.reporte}`
+        (data.reportes_areas || []).forEach((area) => captains.append(agentListRow(
+          `${area.area} · ${area.lideres} líderes / ${area.trabajadores} trabajadores`,
+          `${area.reporte} · ${area.agentes_activos}/${area.lideres + area.trabajadores} operativos`
         )));
       }
       const reminders = $("pm-agent-reminders");
@@ -1941,11 +2280,18 @@
         });
       }
       await populateAgentFinanceContacts(data);
-      setAgentPanelStatus(`JARVIS CEO: 3 prioridades · 1 capitán, 22 líderes y 77 trabajadores en D1 · ${(data.extras_panel || []).length} extras del Panel. Ninguna acción externa se ejecuta sin aprobación.`);
+      setAgentPanelStatus(`JARVIS CEO: 3 prioridades · 1 capitán, 22 líderes y 77 trabajadores en D1 · ${(data.extras_panel || []).length} auxiliares visuales. Ninguna acción externa se ejecuta sin aprobación.`);
     } catch (error) {
       setAgentPanelStatus(error.message, true);
     }
   }
+
+  setupCompanyControls();
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && $("pm-agent-profile-backdrop") && !$("pm-agent-profile-backdrop").hidden) {
+      $("pm-agent-profile-backdrop").hidden = true;
+    }
+  });
 
   $("pm-connect-worker")?.addEventListener("click", () => openModal("modal-api"));
   $("pm-approve-all")?.addEventListener("click", () => {

@@ -27,7 +27,8 @@ App web móvil / PWA futurista estilo **Iron Man**, nivel película: fondo negro
 - **JARVIS**: las preguntas pasan a `/api/assistant` cuando se configura el Worker. Memorias persistentes con retención de 180 días si la tabla opcional `memories` fue creada.
 - **Panel Maestro**: se abre con cinco toques en la J del avatar de Mi Panel y PIN de 4–6 dígitos; conserva gráficos y mapa del diseño existente.
 - **Conexión**: la URL predeterminada es `https://jarvix-worker.jtsolucionesni.workers.dev`. El secreto de acceso solo se guarda en el almacenamiento local del navegador; nunca se incluye en el código.
-- **JARVIS CEO y jerarquía**: el primer acceso a `GET /api/agents/jerarquia` siembra 100 filas D1: 1 capitán, 22 líderes y 77 trabajadores. El Panel añade 10 extras informativos de solo visualización, para un total de 110 elementos. Los extras no son filas D1 ni ejecutan tareas. Los trabajadores se distribuyen en equipos de 3–4; la vista de árbol está plegada en el Panel Maestro.
+- **JARVIS CEO y jerarquía**: el primer acceso a `GET /api/agents/jerarquia` siembra 100 filas D1: 1 capitán, 22 líderes y 77 trabajadores, distribuidos en Ventas (16), Marketing (14), Finanzas (15), Operaciones (16) y Tecnología (16). El Panel añade 10 auxiliares informativos no persistidos, para 110 elementos visibles.
+- **Empresa 3D**: el Panel Maestro incluye navegación lateral, vista isométrica/planta con giro y zoom, áreas, organigrama y colaboradores. Los agentes D1 abren su ficha con jefe, tarea asignada, valor de hoy y estado; se pueden pausar o activar. Al desplegar un líder aparecen sus 3–4 trabajadores.
 - **Aprobación del Dueño**: las propuestas de venta e ideas quedan pendientes; los botones SÍ/NO y APROBAR TODO solo registran una decisión. Ninguna ruta de agente entrega mensajes a servicios externos.
 - **Control**: se puede pausar un agente desde la jerarquía. Los trabajos automáticos comprueban que trabajador, líder y capitán sigan activos.
 - **Dinero**: el Panel Maestro permite registrar ingresos y cuentas por cobrar; estas cifras son manuales y no se infieren de mensajes.
@@ -53,6 +54,7 @@ App web móvil / PWA futurista estilo **Iron Man**, nivel película: fondo negro
 - `GET /api/agents/jerarquia`: siembra y valida 100 filas D1 (1 capitán, 22 líderes y 77 trabajadores), conserva los 10 extras informativos solo en el Panel, y devuelve la jerarquía, tres prioridades del CEO, reportes de áreas, métricas y propuestas pendientes. Si encuentra registros ajenos al seed, informa el conteo inesperado sin borrarlos.
 - `POST /api/agents/aprobar-todo`: registra aprobación para todas las propuestas pendientes; no llama servicios de envío.
 - `POST /api/agents/:id/pausar`: pausa un agente; los trabajos de un área requieren que trabajador, líder y capitán estén activos.
+- `POST /api/agents/:id/activar`: activa un agente en D1; si un superior está pausado, la jerarquía continúa detenida.
 - `POST /api/agents/propuestas/:id/aprobar` y `/rechazar`: registra la decisión del Dueño para una propuesta individual.
 - `POST /api/agents/finanzas`: registra un ingreso o cuenta por cobrar para el panel.
 

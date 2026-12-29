@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Inter:wght@300;400;500;600&family=Orbitron:wght@400;500;600;700;800&family=Outfit:wght@200;300;400;500&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
   <!-- Marco de dispositivo responsive: 390x844 en escritorio, 100% fluido en móvil -->
@@ -1077,8 +1077,21 @@
           </span>
         </div>
 
+        <div class="pm-master-layout">
+          <aside class="pm-company-sidebar" aria-label="Menú izquierdo del Panel Maestro">
+            <nav class="pm-company-nav">
+              <button type="button" class="pm-company-nav-btn is-active" data-pm-side="pm-dashboard" aria-current="page"><span>01</span>Dashboard</button>
+              <button type="button" class="pm-company-nav-btn" data-pm-side="pm-company-view"><span>02</span>Vista 3D</button>
+              <button type="button" class="pm-company-nav-btn" data-pm-side="pm-agent-hierarchy"><span>03</span>Organigrama</button>
+              <button type="button" class="pm-company-nav-btn" data-pm-side="pm-agent-colleagues"><span>04</span>Colaboradores</button>
+              <button type="button" class="pm-company-nav-btn" data-pm-side="pm-company-areas"><span>05</span>Áreas</button>
+              <button type="button" class="pm-company-nav-btn" data-pm-side="pm-captain-reports"><span>06</span>Reportes</button>
+            </nav>
+          </aside>
+          <main class="pm-master-main" aria-label="Panel Maestro JARVIX">
+
         <!-- 4 KPI cards holográficas con glow neón -->
-        <div class="pm-stats-grid">
+        <div class="pm-stats-grid" id="pm-dashboard">
           <div class="pm-stat-card pm-stat-blue">
             <span class="pm-kpi-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -1117,7 +1130,7 @@
               <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
             </span>
             <div class="pm-kpi-copy">
-              <strong id="pm-stat-blocked">110</strong>
+              <strong id="pm-stat-blocked">100</strong>
               <small>Agentes activos</small>
             </div>
             <i class="pm-kpi-bar"><b id="pm-bar-blocked" style="width:20%"></b></i>
@@ -1197,6 +1210,36 @@
           </div>
         </div>
 
+        <section id="pm-company-view" class="pm-company-panel pm-glass-panel">
+          <div class="pm-company-panel-head">
+            <div>
+              <span class="pm-panel-sub">JARVIX · MAPA CORPORATIVO</span>
+              <h3>Empresa isométrica 3D</h3>
+              <p>Selecciona cualquier agente para abrir su ficha; arrastra para girar y usa el scroll para acercar.</p>
+              <small id="pm-company-view-total" class="pm-company-view-total">100 en D1 + 10 del Panel</small>
+            </div>
+            <div class="pm-company-view-controls" role="group" aria-label="Controles de vista 3D">
+              <button type="button" class="is-active" data-company-mode="isometric">Isométrica</button>
+              <button type="button" data-company-mode="floor">Planta</button>
+              <button type="button" data-company-zoom="out" aria-label="Alejar vista">−</button>
+              <button type="button" data-company-zoom="in" aria-label="Acercar vista">+</button>
+            </div>
+          </div>
+          <div id="pm-company-viewport" class="pm-company-viewport" aria-label="Vista interactiva de la empresa">
+            <div id="pm-company-world" class="pm-company-world" data-mode="isometric">
+              <div id="pm-company-building" class="pm-company-building" aria-live="polite">
+                <p class="pm-company-loading">Cargando distribución de la empresa…</p>
+              </div>
+            </div>
+          </div>
+          <div class="pm-company-counters" aria-label="Conteo de agentes">
+            <div><strong id="pm-count-captains">1</strong><span>Capitán</span></div>
+            <div><strong id="pm-count-leaders">22</strong><span>Líderes</span></div>
+            <div><strong id="pm-count-workers">77</strong><span>Trabajadores</span></div>
+            <div class="is-total"><strong id="pm-count-total">110</strong><span>Total en Panel</span></div>
+          </div>
+        </section>
+
         <!-- Mapa Global en vivo con líneas doradas y azules -->
         <div class="pm-glass-panel pm-globe-card" id="pm-globe-section">
           <div class="pm-panel-head">
@@ -1250,7 +1293,7 @@
           <div class="pm-panel-head">
             <div>
               <h3>Reportes de áreas</h3>
-              <span class="pm-panel-sub">1 capitán en D1 · 10 extras informativos del Panel</span>
+              <span class="pm-panel-sub">Ventas · Marketing · Finanzas · Operaciones · Tecnología</span>
             </div>
           </div>
           <div id="pm-captain-reports" class="pm-agent-list"></div>
@@ -1264,6 +1307,30 @@
             </div>
           </div>
           <div id="pm-agent-reminders" class="pm-agent-list"></div>
+        </section>
+
+        <section id="pm-company-areas" class="pm-agent-panel pm-glass-panel">
+          <div class="pm-panel-head">
+            <div>
+              <h3>Áreas de la empresa</h3>
+              <span class="pm-panel-sub">77 trabajadores organizados en cinco equipos</span>
+            </div>
+          </div>
+          <div id="pm-company-area-list" class="pm-company-area-list"></div>
+        </section>
+
+        <section id="pm-agent-colleagues" class="pm-agent-panel pm-glass-panel">
+          <div class="pm-panel-head">
+            <div>
+              <h3>Colaboradores</h3>
+              <span class="pm-panel-sub">100 perfiles operativos en D1</span>
+            </div>
+          </div>
+          <label class="pm-agent-search">
+            <span class="sr-only">Buscar agente</span>
+            <input id="pm-agent-search" type="search" placeholder="Buscar por nombre, área o tarea">
+          </label>
+          <div id="pm-agent-colleague-list" class="pm-agent-list"></div>
         </section>
 
         <details class="pm-agent-panel pm-glass-panel pm-hierarchy-details">
@@ -1319,6 +1386,28 @@
         <footer class="pm-footer">
           <button type="button" class="pm-logout-btn" id="pm-btn-lock-exit">Bloquear y salir del Panel Maestro</button>
         </footer>
+          </main>
+        </div>
+      </div>
+
+      <div id="pm-agent-profile-backdrop" class="pm-agent-profile-backdrop" hidden>
+        <section class="pm-agent-profile" role="dialog" aria-modal="true" aria-labelledby="pm-agent-profile-name">
+          <header class="pm-agent-profile-head">
+            <div>
+              <span class="pm-panel-sub">FICHA DEL COLABORADOR</span>
+              <h3 id="pm-agent-profile-name">Agente</h3>
+            </div>
+            <button type="button" id="pm-agent-profile-close" class="pm-agent-profile-close" aria-label="Cerrar ficha">×</button>
+          </header>
+          <dl class="pm-agent-profile-fields">
+            <div><dt>Área</dt><dd id="pm-agent-profile-area"></dd></div>
+            <div><dt>Jefe directo</dt><dd id="pm-agent-profile-boss"></dd></div>
+            <div><dt>Tarea asignada</dt><dd id="pm-agent-profile-task"></dd></div>
+            <div><dt>Valor generado hoy</dt><dd id="pm-agent-profile-value"></dd></div>
+            <div><dt>Estado</dt><dd id="pm-agent-profile-status"></dd></div>
+          </dl>
+          <button type="button" id="pm-agent-profile-toggle" class="pm-agent-state">Pausar</button>
+        </section>
       </div>
 
       <!-- Dock holográfico inferior exclusivo del Panel Maestro -->
@@ -1360,6 +1449,6 @@
 
   <script src="reactor.js?v=9"></script>
   <script src="panel-maestro-fx.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
