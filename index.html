@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Inter:wght@300;400;500;600&family=Orbitron:wght@400;500;600;700;800&family=Outfit:wght@200;300;400;500&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <!-- Marco de dispositivo responsive: 390x844 en escritorio, 100% fluido en móvil -->
@@ -895,9 +895,194 @@
 
     <!-- Toast holográfico -->
     <div class="hud-toast" id="hud-toast" role="status" aria-live="polite" hidden></div>
+
+    <section id="modo-venta" class="sales-screen" aria-label="JARVIS PRO - El mejor asistente del mundo" hidden>
+      <div class="sales-aurora" aria-hidden="true"></div>
+      <div class="sales-scroll">
+        <header class="sales-header">
+          <span class="sales-pill-badge">
+            <i class="sales-live-dot" aria-hidden="true"></i>
+            <span>DEMO EN VIVO</span>
+          </span>
+          <div class="sales-header-controls">
+            <button type="button" class="sales-mini-btn" id="sales-btn-replay" aria-label="Reiniciar demo">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            </button>
+            <button type="button" class="sales-mini-btn" id="sales-btn-mute" aria-label="Silenciar o activar voz">
+              <svg id="sales-icon-sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              <svg id="sales-icon-sound-off" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="sales-hero">
+          <div class="sales-reactor" id="sales-reactor" aria-hidden="true">
+            <span class="sr-ring sr-ring-1"></span>
+            <span class="sr-ring sr-ring-2"></span>
+            <span class="sr-ring sr-ring-3"></span>
+            <div class="sr-core">
+              <span class="sr-lvl-tag" id="sales-reactor-lvl">NVL 7</span>
+              <span class="sr-lvl-sub" id="sales-reactor-sub">PRO</span>
+            </div>
+          </div>
+
+          <h1 class="sales-title">JARVIS PRO <span>- El mejor asistente del mundo</span></h1>
+          <p class="sales-subtitle">Inteligencia personal con memoria real, voz natural y evolución continua.</p>
+        </div>
+
+        <div class="sales-demo-stage" id="sales-demo-stage">
+          <div class="sales-demo-top">
+            <div class="sales-voice-status">
+              <span class="sales-wave" id="sales-wave" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i>
+              </span>
+              <span id="sales-voice-label">JARVIS hablando...</span>
+            </div>
+            <div class="sales-step-dots" role="tablist" aria-label="Pasos de la demostración">
+              <button type="button" class="sales-dot is-active" data-sales-step="0" aria-label="Voz"></button>
+              <button type="button" class="sales-dot" data-sales-step="1" aria-label="Recuerda"></button>
+              <button type="button" class="sales-dot" data-sales-step="2" aria-label="Agenda"></button>
+              <button type="button" class="sales-dot" data-sales-step="3" aria-label="Sube de nivel"></button>
+            </div>
+          </div>
+
+          <div class="sales-scene" id="sales-scene" data-stage="voz">
+            <div class="sales-scene-kicker" id="sales-scene-kicker">VOZ QUE TE CONOCE</div>
+            <p class="sales-scene-speech" id="sales-scene-speech">Bienvenido. Soy JARVIS PRO, el asistente diseñado para conocerte, recordar tu vida y evolucionar contigo.</p>
+
+            <div class="sales-visual sales-visual-voz" id="sales-vis-0">
+              <div class="sv-voice-orb">
+                <span></span><span></span><span></span>
+                <strong>EN LÍNEA</strong>
+              </div>
+              <small>Respuesta natural en español · Tono personalizado</small>
+            </div>
+
+            <div class="sales-visual sales-visual-mem" id="sales-vis-1" hidden>
+              <div class="sv-mem-timeline">
+                <span class="sv-tag-gold">HACE 6 MESES</span>
+                <span class="sv-arrow">→</span>
+                <span class="sv-tag-cyan">HOY</span>
+              </div>
+              <div class="sv-mem-card">
+                <span class="sv-mem-dot" aria-hidden="true"></span>
+                <div>
+                  <strong>Meta de expansión 2026</strong>
+                  <small>Preferencia: reuniones por la mañana · Seguimiento activo</small>
+                </div>
+              </div>
+            </div>
+
+            <div class="sales-visual sales-visual-cal" id="sales-vis-2" hidden>
+              <div class="sv-cal-event">
+                <div class="sv-cal-date">
+                  <strong>30</strong>
+                  <span>DIC</span>
+                </div>
+                <div class="sv-cal-info">
+                  <strong>Reunión estratégica</strong>
+                  <small>9:00 AM · Recordatorio inteligente</small>
+                </div>
+                <span class="sv-cal-check" aria-hidden="true">✓</span>
+              </div>
+            </div>
+
+            <div class="sales-visual sales-visual-lvl" id="sales-vis-3" hidden>
+              <div class="sv-lvl-head">
+                <span id="sales-lvl-badge">NIVEL 7 → NIVEL 8</span>
+                <strong id="sales-xp-pct">70%</strong>
+              </div>
+              <div class="sv-xp-track">
+                <div class="sv-xp-fill" id="sales-xp-fill" style="width:70%"></div>
+              </div>
+              <small id="sales-lvl-caption">Reactor ARC cargando experiencia...</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="sales-features-grid">
+          <div class="sales-feature-card" data-feat="memoria">
+            <span class="sf-icon icon-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-5.04Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-5.04Z"/></svg>
+            </span>
+            <strong>Memoria 6 meses</strong>
+            <small>Recuerda tus metas, contexto y proyectos</small>
+          </div>
+
+          <div class="sales-feature-card is-lit" data-feat="voz">
+            <span class="sf-icon icon-gold" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3M8 22h8"/></svg>
+            </span>
+            <strong>Voz que te conoce</strong>
+            <small>Te habla natural y aprende tu estilo</small>
+          </div>
+
+          <div class="sales-feature-card" data-feat="reactor">
+            <span class="sf-icon icon-gold" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M13 7 8.5 13h4L11 17l4.5-6h-4z"/></svg>
+            </span>
+            <strong>Reactor que sube de nivel</strong>
+            <small>Evoluciona con XP y energía visual</small>
+          </div>
+
+          <div class="sales-feature-card" data-feat="calendario">
+            <span class="sf-icon icon-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="m9 15 2 2 4-4"/></svg>
+            </span>
+            <strong>Calendario que piensa</strong>
+            <small>Organiza y anticipa cada evento</small>
+          </div>
+        </div>
+
+        <div class="sales-actions">
+          <button type="button" class="sales-cta-btn" id="sales-btn-want">
+            <span>Quiero mi JARVIS</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </button>
+          <button type="button" class="sales-exit-btn" id="sales-btn-exit">Salir de Modo Venta</button>
+        </div>
+      </div>
+
+      <div class="sales-sheet-backdrop" id="sales-lead-sheet" hidden>
+        <div class="sales-sheet" role="dialog" aria-modal="true" aria-labelledby="sales-sheet-title">
+          <div class="modal-head">
+            <h3 id="sales-sheet-title">Activa tu JARVIS PRO</h3>
+            <button class="modal-close" type="button" id="sales-sheet-close" aria-label="Cerrar">×</button>
+          </div>
+          <div id="sales-lead-form-wrap">
+            <p class="modal-desc">Reserva tu asistente personal. Guardaremos tu solicitud para activar tu acceso.</p>
+            <div class="hud-field">
+              <label for="sales-lead-name">NOMBRE COMPLETO</label>
+              <div class="hud-input-wrap">
+                <input id="sales-lead-name" type="text" placeholder="Ej: Carlos Mendoza" maxlength="60">
+              </div>
+            </div>
+            <div class="hud-field">
+              <label for="sales-lead-contact">WHATSAPP O CORREO</label>
+              <div class="hud-input-wrap">
+                <input id="sales-lead-contact" type="text" placeholder="Ej: +505 8888 0000 o correo@ejemplo.com" maxlength="80">
+              </div>
+            </div>
+            <p class="sales-lead-error" id="sales-lead-error" hidden></p>
+            <div class="modal-actions">
+              <button type="button" class="sales-cta-btn sales-cta-compact" id="sales-lead-submit">Confirmar interés</button>
+            </div>
+          </div>
+          <div id="sales-lead-done" class="sales-lead-done" hidden>
+            <div class="sales-done-icon" aria-hidden="true">✓</div>
+            <strong>¡Solicitud registrada!</strong>
+            <p class="modal-desc" id="sales-done-copy">Excelente elección. Tu solicitud para JARVIS PRO quedó guardada en este dispositivo.</p>
+            <div class="modal-actions">
+              <button type="button" class="btn-outline-gold" id="sales-lead-copy-btn">Copiar datos</button>
+              <button type="button" class="btn-neon-blue" id="sales-lead-done-close">Listo</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 
-  <script src="reactor.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <script src="reactor.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

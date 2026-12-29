@@ -146,6 +146,7 @@
     if (id === "energia") renderEnergy();
     if (id === "chat") renderChat();
     if (id === "panel") syncPanelStats();
+    if (id !== "panel") resetSecretTap();
 
     if (!silent) {
       playChime(360, 560, 0.08);
@@ -976,6 +977,403 @@
     toast("Tarea agregada");
   });
 
+  // ============================================================
+  // MODO VENTA OCULTO — Solo se activa con 5 toques seguidos en la J dorada
+  // ============================================================
+  const SECRET_TAP_TARGET = 5;
+  const SECRET_TAP_WINDOW_MS = 950;
+  let secretTapCount = 0;
+  let secretTapTimer = null;
+
+  let salesActive = false;
+  let salesMuted = false;
+  let salesStep = 0;
+  let salesRunId = 0;
+  let salesTimer = null;
+  let salesLevelTimer = null;
+  let salesPausedForSheet = false;
+  let lastLeadSummary = "";
+
+  const SALES_STEPS = [
+    {
+      stage: "voz",
+      feat: "voz",
+      kicker: "VOZ QUE TE CONOCE",
+      speech: "Bienvenido. Soy JARVIS PRO, el asistente diseñado para conocerte, recordar tu historia y evolucionar contigo.",
+      durationMs: 6800
+    },
+    {
+      stage: "memoria",
+      feat: "memoria",
+      kicker: "DEMO · CÓMO RECUERDA (6 MESES)",
+      speech: "Recuerdo que hace seis meses fijaste tu meta de expansión y que prefieres tus reuniones por la mañana.",
+      durationMs: 6800
+    },
+    {
+      stage: "calendario",
+      feat: "calendario",
+      kicker: "DEMO · CÓMO AGENDA",
+      speech: "Calendario listo. Agendé tu reunión estratégica para mañana a las nueve de la mañana con recordatorio inteligente.",
+      durationMs: 7000
+    },
+    {
+      stage: "reactor",
+      feat: "reactor",
+      kicker: "DEMO · CÓMO SUBE DE NIVEL",
+      speech: "Con cada meta completada tu reactor acumula experiencia. Energía al cien por ciento. Subiendo a nivel ocho PRO.",
+      durationMs: 7600
+    }
+  ];
+
+  function resetSecretTap() {
+    secretTapCount = 0;
+    clearTimeout(secretTapTimer);
+    secretTapTimer = null;
+  }
+
+  const avCore = $("av-core");
+  avCore?.addEventListener("click", (e) => {
+    if (currentScreen !== "panel" || salesActive) return;
+    e.stopPropagation();
+    secretTapCount += 1;
+    clearTimeout(secretTapTimer);
+
+    avCore.classList.remove("is-secret-tap");
+    void avCore.offsetWidth;
+    avCore.classList.add("is-secret-tap");
+
+    if (secretTapCount >= SECRET_TAP_TARGET) {
+      resetSecretTap();
+      openSalesMode();
+      return;
+    }
+
+    playChime(460 + secretTapCount * 70, 520 + secretTapCount * 90, 0.055);
+    vibrate(8);
+    secretTapTimer = setTimeout(resetSecretTap, SECRET_TAP_WINDOW_MS);
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!secretTapCount || currentScreen !== "panel") return;
+    if (avCore && avCore.contains(e.target)) return;
+    resetSecretTap();
+  });
+
+  function clearSalesTimers() {
+    clearTimeout(salesTimer);
+    clearTimeout(salesLevelTimer);
+    salesTimer = null;
+    salesLevelTimer = null;
+  }
+
+  function stopSalesSpeech() {
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {}
+  }
+
+  function updateSalesVoiceUI(speaking) {
+    const wave = $("sales-wave");
+    const label = $("sales-voice-label");
+    if (wave) wave.classList.toggle("is-paused", !speaking);
+    if (label) {
+      if (salesPausedForSheet) label.textContent = "Demo en pausa";
+      else if (salesMuted) label.textContent = "Voz silenciada";
+      else if (speaking) label.textContent = "JARVIS hablando...";
+      else label.textContent = "Demo automática activa";
+    }
+  }
+
+  function speakSalesLine(text, runId, onDone) {
+    let doneCalled = false;
+    const finish = () => {
+      if (doneCalled || runId !== salesRunId) return;
+      doneCalled = true;
+      onDone();
+    };
+
+    if (salesMuted || !window.speechSynthesis) {
+      updateSalesVoiceUI(false);
+      return finish;
+    }
+
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      const voices = window.speechSynthesis.getVoices();
+      const voice =
+        voices.find((v) => v.lang === "es-NI") ||
+        voices.find((v) => v.lang === "es-MX") ||
+        voices.find((v) => v.lang === "es-US") ||
+        voices.find((v) => v.lang.startsWith("es")) ||
+        null;
+      u.lang = voice ? voice.lang : "es-NI";
+      if (voice) u.voice = voice;
+      u.pitch = 0.88;
+      u.rate = 0.99;
+      u.onstart = () => {
+        if (runId === salesRunId && !salesPausedForSheet) updateSalesVoiceUI(true);
+      };
+      u.onend = () => {
+        if (runId === salesRunId) {
+          updateSalesVoiceUI(false);
+          clearTimeout(salesTimer);
+          salesTimer = setTimeout(finish, 950);
+        }
+      };
+      u.onerror = () => {
+        if (runId === salesRunId) updateSalesVoiceUI(false);
+      };
+      updateSalesVoiceUI(true);
+      window.speechSynthesis.speak(u);
+    } catch {
+      updateSalesVoiceUI(false);
+    }
+    return finish;
+  }
+
+  function renderSalesStep(index) {
+    salesStep = ((index % SALES_STEPS.length) + SALES_STEPS.length) % SALES_STEPS.length;
+    const step = SALES_STEPS[salesStep];
+    const runId = ++salesRunId;
+    clearSalesTimers();
+
+    const kicker = $("sales-scene-kicker");
+    const speech = $("sales-scene-speech");
+    const scene = $("sales-scene");
+    if (kicker) kicker.textContent = step.kicker;
+    if (speech) speech.textContent = step.speech;
+    if (scene) {
+      scene.dataset.stage = step.stage;
+      scene.style.animation = "none";
+      void scene.offsetWidth;
+      scene.style.animation = "";
+    }
+
+    for (let i = 0; i < SALES_STEPS.length; i += 1) {
+      const vis = $(`sales-vis-${i}`);
+      if (vis) vis.hidden = i !== salesStep;
+    }
+
+    document.querySelectorAll(".sales-dot").forEach((dot) => {
+      dot.classList.toggle("is-active", Number(dot.dataset.salesStep) === salesStep);
+    });
+
+    document.querySelectorAll(".sales-feature-card").forEach((card) => {
+      card.classList.toggle("is-lit", card.dataset.feat === step.feat);
+    });
+
+    const reactor = $("sales-reactor");
+    const reactorLvl = $("sales-reactor-lvl");
+    const xpFill = $("sales-xp-fill");
+    const xpPct = $("sales-xp-pct");
+    const lvlBadge = $("sales-lvl-badge");
+    const lvlCaption = $("sales-lvl-caption");
+
+    if (step.stage === "reactor") {
+      if (reactor) reactor.classList.remove("is-levelup");
+      if (reactorLvl) reactorLvl.textContent = "NVL 7";
+      if (xpFill) xpFill.style.width = "70%";
+      if (xpPct) xpPct.textContent = "70%";
+      if (lvlBadge) lvlBadge.textContent = "NIVEL 7 → NIVEL 8";
+      if (lvlCaption) lvlCaption.textContent = "Reactor ARC cargando experiencia...";
+
+      salesLevelTimer = setTimeout(() => {
+        if (runId !== salesRunId || !salesActive) return;
+        if (xpFill) xpFill.style.width = "100%";
+        if (xpPct) xpPct.textContent = "100%";
+        if (lvlBadge) lvlBadge.textContent = "NIVEL 8 PRO · DESBLOQUEADO";
+        if (lvlCaption) lvlCaption.textContent = "Potencia máxima activada · Evolución en vivo";
+        if (reactorLvl) reactorLvl.textContent = "NVL 8";
+        if (reactor) reactor.classList.add("is-levelup");
+        playChime(440, 1080, 0.28);
+        window.jarvisFX?.pulse?.(0.5, 0.2);
+      }, 900);
+    } else {
+      if (reactor) reactor.classList.remove("is-levelup");
+      if (reactorLvl) reactorLvl.textContent = "NVL 7";
+    }
+
+    if (salesPausedForSheet) {
+      updateSalesVoiceUI(false);
+      return;
+    }
+
+    const advance = () => {
+      if (!salesActive || salesPausedForSheet || runId !== salesRunId) return;
+      renderSalesStep(salesStep + 1);
+    };
+
+    const finish = speakSalesLine(step.speech, runId, advance);
+    salesTimer = setTimeout(finish, step.durationMs);
+  }
+
+  function syncSalesMuteUI() {
+    const onIcon = $("sales-icon-sound-on");
+    const offIcon = $("sales-icon-sound-off");
+    if (onIcon) onIcon.hidden = salesMuted;
+    if (offIcon) offIcon.hidden = !salesMuted;
+  }
+
+  function openSalesMode() {
+    const overlay = $("modo-venta");
+    const shell = $("app-shell");
+    if (!overlay) return;
+    closeAllModals();
+    salesActive = true;
+    salesPausedForSheet = false;
+    salesMuted = false;
+    syncSalesMuteUI();
+
+    overlay.hidden = false;
+    if (shell) shell.classList.add("is-sales-mode");
+    const scroll = overlay.querySelector(".sales-scroll");
+    if (scroll) scroll.scrollTop = 0;
+
+    playChime(320, 960, 0.26);
+    vibrate(25);
+    window.jarvisFX?.pulse?.(0.5, 0.28);
+    renderSalesStep(0);
+  }
+
+  function closeSalesMode() {
+    const overlay = $("modo-venta");
+    const shell = $("app-shell");
+    const sheet = $("sales-lead-sheet");
+    salesActive = false;
+    salesPausedForSheet = false;
+    salesRunId += 1;
+    clearSalesTimers();
+    stopSalesSpeech();
+
+    if (sheet) sheet.hidden = true;
+    if (overlay) overlay.hidden = true;
+    if (shell) shell.classList.remove("is-sales-mode");
+    resetSecretTap();
+    goTo("panel", true);
+    playChime(420, 260, 0.12);
+  }
+
+  $("sales-btn-exit")?.addEventListener("click", closeSalesMode);
+
+  $("sales-btn-replay")?.addEventListener("click", () => {
+    if (!salesActive) return;
+    salesPausedForSheet = false;
+    const sheet = $("sales-lead-sheet");
+    if (sheet) sheet.hidden = true;
+    stopSalesSpeech();
+    renderSalesStep(0);
+    playChime(480, 760, 0.12);
+  });
+
+  $("sales-btn-mute")?.addEventListener("click", () => {
+    salesMuted = !salesMuted;
+    syncSalesMuteUI();
+    if (salesMuted) {
+      stopSalesSpeech();
+      updateSalesVoiceUI(false);
+    } else if (salesActive && !salesPausedForSheet) {
+      renderSalesStep(salesStep);
+    }
+  });
+
+  document.querySelectorAll(".sales-dot").forEach((dot) => {
+    dot.addEventListener("click", () => {
+      if (!salesActive) return;
+      salesPausedForSheet = false;
+      stopSalesSpeech();
+      renderSalesStep(Number(dot.dataset.salesStep) || 0);
+      playChime(500, 720, 0.08);
+    });
+  });
+
+  function openLeadSheet() {
+    const sheet = $("sales-lead-sheet");
+    const formWrap = $("sales-lead-form-wrap");
+    const doneWrap = $("sales-lead-done");
+    const err = $("sales-lead-error");
+    if (!sheet) return;
+    salesPausedForSheet = true;
+    salesRunId += 1;
+    clearSalesTimers();
+    stopSalesSpeech();
+    updateSalesVoiceUI(false);
+    if (formWrap) formWrap.hidden = false;
+    if (doneWrap) doneWrap.hidden = true;
+    if (err) err.hidden = true;
+    sheet.hidden = false;
+    setTimeout(() => $("sales-lead-name")?.focus(), 100);
+    playChime(520, 860, 0.14);
+  }
+
+  function closeLeadSheet() {
+    const sheet = $("sales-lead-sheet");
+    if (sheet) sheet.hidden = true;
+    if (salesActive) {
+      salesPausedForSheet = false;
+      renderSalesStep(salesStep);
+    }
+  }
+
+  $("sales-btn-want")?.addEventListener("click", openLeadSheet);
+  $("sales-sheet-close")?.addEventListener("click", closeLeadSheet);
+  $("sales-lead-done-close")?.addEventListener("click", closeLeadSheet);
+  $("sales-lead-sheet")?.addEventListener("click", (e) => {
+    if (e.target.id === "sales-lead-sheet") closeLeadSheet();
+  });
+
+  $("sales-lead-submit")?.addEventListener("click", () => {
+    const nameInput = $("sales-lead-name");
+    const contactInput = $("sales-lead-contact");
+    const err = $("sales-lead-error");
+    const name = (nameInput?.value || "").trim();
+    const contact = (contactInput?.value || "").trim();
+
+    if (!name || !contact) {
+      if (err) {
+        err.textContent = "Por favor ingresa tu nombre y WhatsApp o correo.";
+        err.hidden = false;
+      }
+      return;
+    }
+
+    if (err) err.hidden = true;
+    const leads = readJSON("venta_leads", []);
+    const entry = {
+      name,
+      contact,
+      date: new Date().toISOString()
+    };
+    leads.unshift(entry);
+    writeJSON("venta_leads", leads);
+    lastLeadSummary = `Solicitud JARVIS PRO\nNombre: ${name}\nContacto: ${contact}`;
+
+    if (nameInput) nameInput.value = "";
+    if (contactInput) contactInput.value = "";
+
+    const formWrap = $("sales-lead-form-wrap");
+    const doneWrap = $("sales-lead-done");
+    const doneCopy = $("sales-done-copy");
+    if (formWrap) formWrap.hidden = true;
+    if (doneWrap) doneWrap.hidden = false;
+    if (doneCopy) {
+      doneCopy.textContent = `Gracias, ${name}. Tu solicitud para JARVIS PRO quedó guardada con contacto ${contact}.`;
+    }
+    playChime(440, 1120, 0.28);
+    vibrate(22);
+    window.jarvisFX?.pulse?.(0.5, 0.5);
+  });
+
+  $("sales-lead-copy-btn")?.addEventListener("click", async () => {
+    if (!lastLeadSummary) return;
+    try {
+      await navigator.clipboard.writeText(lastLeadSummary);
+      toast("Datos copiados al portapapeles");
+    } catch {
+      toast("No se pudo copiar automáticamente");
+    }
+  });
+
   // Inicialización — abre en la Pantalla Principal (Reactor ARC Mark VII)
   syncUserIdentity();
   applyTheme();
@@ -985,6 +1383,6 @@
   goTo(location.hash && SCREENS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "reactor", true);
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("service-worker.js?v=4").catch(() => {});
+    navigator.serviceWorker.register("service-worker.js?v=5").catch(() => {});
   }
 })();
