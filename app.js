@@ -116,7 +116,7 @@
   const SCREENS = ["modulos", "calendario", "panel", "chat", "energia"];
   let currentScreen = "modulos";
 
-  function goTo(id) {
+  function goTo(id, silent = false) {
     if (!SCREENS.includes(id)) return;
     currentScreen = id;
     SCREENS.forEach((s) => {
@@ -136,8 +136,10 @@
     if (id === "chat") renderChat();
     if (id === "panel") syncPanelStats();
 
-    playChime(360, 560, 0.08);
-    vibrate(10);
+    if (!silent) {
+      playChime(360, 560, 0.08);
+      vibrate(10);
+    }
   }
 
   document.querySelectorAll("[data-go]").forEach((el) => {
@@ -933,14 +935,15 @@
     toast("Tarea agregada");
   });
 
-  // Inicialización
+  // Inicialización — garantiza que la Pantalla Principal (Módulos) siempre abra activa
   syncUserIdentity();
   applyTheme();
   syncPanelStats();
   renderCalendar();
   renderChat();
+  goTo(location.hash && SCREENS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "modulos", true);
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("service-worker.js").catch(() => {});
+    navigator.serviceWorker.register("service-worker.js?v=2").catch(() => {});
   }
 })();
