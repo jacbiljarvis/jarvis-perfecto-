@@ -761,14 +761,35 @@ const WORKER_URL = "https://jarvix-worker.jtsolucionesni.workers.dev";
     try {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text.replace(/[*#_`]/g, ""));
-      u.lang = "es-NI";
-      const voice = window.speechSynthesis.getVoices().find((v) => v.lang.startsWith("es"));
+      const es = window.speechSynthesis.getVoices().filter((v) => /^es/i.test(v.lang));
+      const male = es.find((v) => /jorge|juan|diego|carlos|pablo|raul|raúl|enrique|alvaro|álvaro|federico|\bmale\b|hombre|masculin/i.test(v.name));
+      const voice = male || es[0];
       if (voice) u.voice = voice;
-      u.pitch = 0.88;
+      u.lang = voice?.lang || "es-US";
+      u.pitch = male ? 0.9 : 0.75;
       u.rate = 1.02;
       window.speechSynthesis.speak(u);
     } catch {}
   }
+
+  const muteBtn = document.createElement("button");
+  muteBtn.type = "button";
+  muteBtn.className = "pill-mic";
+  const paintMute = () => {
+    const off = read("habla", "1") === "0";
+    muteBtn.textContent = off ? "🔇" : "🔊";
+    muteBtn.setAttribute("aria-label", off ? "Activar voz" : "Silenciar voz");
+  };
+  muteBtn.addEventListener("click", () => {
+    write("habla", read("habla", "1") === "0" ? "1" : "0");
+    window.speechSynthesis?.cancel();
+    syncPrefsUI();
+    paintMute();
+  });
+  document.getElementById("btn-mic")?.before(muteBtn);
+  document.getElementById("btn-mic")?.addEventListener("click", () => window.speechSynthesis?.cancel());
+  document.getElementById("pref-voz")?.addEventListener("click", () => setTimeout(paintMute));
+  paintMute();
 
   async function sendToJarvis(raw) {
     const prompt = raw.trim();
