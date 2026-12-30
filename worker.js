@@ -851,7 +851,7 @@ export default {
       return json({ status: "online" });
     }
 
-    if (path === "/chat") {
+    if (path === "/chat" || (path === "/" && method === "POST")) {
       if (method !== "POST") {
         return json({ reply: "Método no permitido." }, 200);
       }
