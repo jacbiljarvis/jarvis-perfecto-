@@ -24,9 +24,9 @@ App web móvil / PWA futurista estilo **Iron Man**, nivel película: fondo negro
 - **Viewport móvil**: interfaz responsive con fondo negro, azul neón y oro, conservando el reactor 3D, partículas, avatar y PWA preexistentes.
 - **Siete pestañas**: Inicio, JARVIS, Recordatorios, Contactos, Chats, Mensajes y Enviar.
 - **Worker + D1**: recordatorios y contactos CRUD; listado de chats y mensajes; el formulario Enviar registra el mensaje saliente en D1.
-- **JARVIS**: cada pregunta del chat se envía por `POST` a `https://jarvix-worker.jtsolucionesni.workers.dev/api/chat`; no hay respuestas simuladas offline ni se pide una clave en el navegador. Los errores HTTP y de red se muestran en el chat. La clave de conexión sigue siendo necesaria solo para las funciones del CRM.
+- **JARVIS**: cada pregunta del chat se envía por `POST /chat` a `https://jarvix-worker.jtsolucionesni.workers.dev`; el Worker devuelve JSON incluso si no hay una clave de IA configurada o el proveedor falla. El secreto de conexión solo se usa para las funciones del CRM.
 - **Panel Maestro**: se abre con cinco toques en la J del avatar de Mi Panel y PIN de 4–6 dígitos; conserva gráficos y mapa del diseño existente.
-- **Conexión**: la URL predeterminada es `https://jarvix-worker.jtsolucionesni.workers.dev`, que permite solicitudes CORS desde `https://jacbiljarvis.github.io`. El secreto de acceso solo se guarda en el almacenamiento local del navegador; nunca se incluye en el código.
+- **Conexión**: el frontend usa una URL fija para el Worker y este responde con CORS abierto para las solicitudes web. El secreto de acceso solo se guarda en el almacenamiento local del navegador; nunca se incluye en el código.
 - **JARVIS CEO y jerarquía**: el primer acceso a `GET /api/agents/jerarquia` siembra 100 filas D1: 1 capitán, 22 líderes y 77 trabajadores, distribuidos en Ventas (16), Marketing (14), Finanzas (15), Operaciones (16) y Tecnología (16). El Panel añade 10 auxiliares informativos no persistidos, para 110 elementos visibles.
 - **Empresa 3D**: el Panel Maestro incluye navegación lateral, vista isométrica/planta con giro y zoom, áreas, organigrama y colaboradores. Los agentes D1 abren su ficha con jefe, tarea asignada, valor de hoy y estado; se pueden pausar o activar. Al desplegar un líder aparecen sus 3–4 trabajadores.
 - **Aprobación del Dueño**: las propuestas de venta e ideas quedan pendientes; los botones SÍ/NO y APROBAR TODO solo registran una decisión. Ninguna ruta de agente entrega mensajes a servicios externos.
@@ -37,7 +37,7 @@ App web móvil / PWA futurista estilo **Iron Man**, nivel película: fondo negro
 
 ## Configuración
 
-1. En Cloudflare, configura `JARVIX_ACCESS_SECRET` como secret del Worker (`wrangler secret put JARVIX_ACCESS_SECRET`) y comprueba el binding D1 `DB` para `jarvix-db`.
+1. En Cloudflare, configura `JARVIX_ACCESS_SECRET` como secret del Worker (`wrangler secret put JARVIX_ACCESS_SECRET`) y comprueba el binding D1 `DB` para `jarvix-db`. Para el chat, configura al menos una clave `OPENAI_API_KEY`, `GROQ_API_KEY` o `GEMINI_API_KEY`; si falta, el Worker devuelve un mensaje de respaldo.
 2. Configura también `WEBHOOK_VERIFY_TOKEN` como secret remoto si utilizas el webhook.
 3. Ejecuta `schema.sql` en D1 para crear las tablas base y la tabla `memories` de retención semestral.
 4. Abre la app y pulsa **Configurar conexión segura**; pega el secreto de acceso y usa **Guardar y probar**.

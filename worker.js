@@ -7,26 +7,25 @@
 // =====================================================================
 
 const RETENTION_DAYS = 180; // 6 meses de memoria JARVIX
-const ALLOWED_ORIGIN = "https://jacbiljarvis.github.io";
+const CHAT_FALLBACK_REPLY = "No pude conectar con el asistente de IA ahora mismo. Inténtalo de nuevo en un momento.";
 
 // ---------- CORS Helpers ----------
 function corsHeaders() {
   return {
-    "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
-    "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type,X-Jarvix-Access",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "*",
     "Access-Control-Max-Age": "86400",
-    "Vary": "Origin",
   };
 }
 
-function json(data, status = 200, request = null) {
+function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
-      ...(request ? corsHeaders() : {}),
+      ...corsHeaders(),
     },
   });
 }
@@ -100,29 +99,70 @@ async function fetchGemini(apiKeys, body, model = "gemini-2.0-flash") {
 async function handleChat(request, env) {
   const body = await readJson(request);
   const message = String(body?.message || "").trim();
-  if (!message) return json({ reply: "Escribe un mensaje para que pueda ayudarte." }, 400, request);
+  if (!message) return json({ reply: "Escribe un mensaje para que pueda ayudarte." });
 
   const apiKeys = getApiKey(env);
-  if (!apiKeys.length) {
-    return json({ reply: "El asistente está disponible, pero todavía no tiene una llave de IA configurada." }, 200, request);
+  const providers = [
+    {
+      name: "OpenAI",
+      key: String(env.OPENAI_API_KEY || "").trim(),
+      url: "https://api.openai.com/v1/chat/completions",
+      model: "gpt-4o-mini",
+    },
+    {
+      name: "Groq",
+      key: String(env.GROQ_API_KEY || "").trim(),
+      url: "https://api.groq.com/openai/v1/chat/completions",
+      model: "llama-3.3-70b-versatile",
+    },
+  ].filter((provider) => provider.key);
+
+  for (const provider of providers) {
+    try {
+      const response = await fetch(provider.url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${provider.key}`,
+        },
+        body: JSON.stringify({
+          model: provider.model,
+          messages: [
+            { role: "system", content: "Eres JARVIS, un asistente personal. Responde en español, de forma clara y breve." },
+            { role: "user", content: message },
+          ],
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      const reply = data?.choices?.[0]?.message?.content?.trim();
+      if (response.ok && reply) return json({ reply });
+      console.error(`${provider.name} chat request failed:`, response.status);
+    } catch (error) {
+      console.error(`${provider.name} chat request failed:`, error);
+    }
   }
 
-  try {
-    const response = await fetchGemini(apiKeys, {
-      systemInstruction: {
-        parts: [{ text: "Eres JARVIS, un asistente personal. Responde en español, de forma clara y breve." }],
-      },
-      contents: [{ role: "user", parts: [{ text: message }] }],
-    });
-    const data = await response.json().catch(() => ({}));
-    const reply = data?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
-    if (response.ok && reply) return json({ reply }, 200, request);
-    console.error("Gemini chat request failed:", response.status);
-  } catch (error) {
-    console.error("Gemini chat request failed:", error);
+  if (apiKeys.length) {
+    try {
+      const response = await fetchGemini(apiKeys, {
+        systemInstruction: {
+          parts: [{ text: "Eres JARVIS, un asistente personal. Responde en español, de forma clara y breve." }],
+        },
+        contents: [{ role: "user", parts: [{ text: message }] }],
+      });
+      const data = await response.json().catch(() => ({}));
+      const reply = data?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
+      if (response.ok && reply) return json({ reply });
+      console.error("Gemini chat request failed:", response.status);
+    } catch (error) {
+      console.error("Gemini chat request failed:", error);
+    }
   }
 
-  return json({ reply: "No pude conectar con el asistente de IA ahora mismo. Inténtalo de nuevo en un momento." }, 200, request);
+  if (!providers.length && !apiKeys.length) {
+    console.error("Chat AI unavailable: configure OPENAI_API_KEY, GROQ_API_KEY, or GEMINI_API_KEY.");
+  }
+  return json({ reply: CHAT_FALLBACK_REPLY });
 }
 
 // ---------- Safe D1 Helpers ----------
@@ -753,7 +793,7 @@ export default {
 
     // 1) CORS Preflight (CRÍTICO para GitHub Pages -> Worker)
     if (method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders() });
+      return new Response(null, { status: 200, headers: corsHeaders() });
     }
 
     // 2) Webhook; la verificación se configura como secreto remoto.
@@ -764,9 +804,9 @@ export default {
         const challenge = url.searchParams.get("hub.challenge") || "";
         const expected = String(env.WEBHOOK_VERIFY_TOKEN || "").trim();
         if (mode === "subscribe" && expected && token === expected) {
-          return new Response(challenge, { status: 200, headers: { "Content-Type": "text/plain;charset=UTF-8" } });
+          return new Response(challenge, { status: 200, headers: { "Content-Type": "text/plain;charset=UTF-8", ...corsHeaders() } });
         }
-        return new Response("Forbidden", { status: 403 });
+        return json({ error: "Forbidden" }, 403);
       }
       if (method === "POST") {
         // Guarda mensajes entrantes si llegan de Meta/WhatsApp; NO envía respuestas aún.
@@ -803,17 +843,17 @@ export default {
         }
         return json({ ok: true, status: "received_no_reply" }, 200);
       }
-      return new Response("Method Not Allowed", { status: 405 });
+      return json({ error: "Method Not Allowed" }, 405);
     }
 
     // 3) Salud pública mínima sin datos sensibles
-    if (path === "/" || path === "/health") {
-      return json({ service: "jarvix-worker", status: "online", retention_days: RETENTION_DAYS }, 200, request);
+    if ((path === "/" || path === "/health") && method === "GET") {
+      return json({ status: "online" });
     }
 
-    if (path === "/api/chat") {
+    if (path === "/chat") {
       if (method !== "POST") {
-        return json({ reply: "Método no permitido." }, 405, request);
+        return json({ reply: "Método no permitido." }, 200);
       }
       return handleChat(request, env);
     }
@@ -821,7 +861,7 @@ export default {
     // 4) Todas las rutas /api/* requieren Authorization: Bearer ADMIN_KEY
     if (path.startsWith("/api/")) {
       if (!isAuthorized(request, env)) {
-        return json({ error: "Clave incorrecta." }, 401, request);
+        return json({ error: "Clave incorrecta." }, 401);
       }
 
       try {
@@ -996,10 +1036,14 @@ export default {
         const remMatch = path.match(/^\/api\/reminders\/(\d+)$/);
         if (remMatch) {
           const id = Number(remMatch[1]);
-          if (method === "PUT") {
+          if (method === "POST") {
+            const body = await readJson(request);
+            if (body.action === "delete") {
+              await env.DB.prepare("DELETE FROM reminders WHERE id = ?").bind(id).run();
+              return json({ ok: true, deleted_id: id }, 200);
+            }
             const existing = await env.DB.prepare("SELECT * FROM reminders WHERE id = ?").bind(id).first();
             if (!existing) return json({ error: "Recordatorio no encontrado." }, 404, request);
-            const body = await readJson(request);
             const title = body.title !== undefined ? String(body.title).trim() : existing.title;
             const dueAt = body.due_at !== undefined ? String(body.due_at).trim() : existing.due_at;
             const done = body.done !== undefined ? (body.done ? 1 : 0) : existing.done;
@@ -1029,11 +1073,15 @@ export default {
             return badRequest("Solicitud Gemini inválida.", request);
           }
           const apiKeys = getApiKey(env);
-          if (!apiKeys.length) return json({ error: "No hay llaves Gemini configuradas en el Worker." }, 503, request);
+          if (!apiKeys.length) {
+            console.error("Gemini request unavailable: no GEMINI_API_KEY values are configured.");
+            return json({ reply: CHAT_FALLBACK_REPLY });
+          }
           const geminiResponse = await fetchGemini(apiKeys, body.request, model);
           const data = await geminiResponse.json().catch(() => ({}));
           if (!geminiResponse.ok) {
-            return json({ error: data.error?.message || `Gemini respondió ${geminiResponse.status}.` }, geminiResponse.status, request);
+            console.error("Gemini request failed:", geminiResponse.status);
+            return json({ reply: CHAT_FALLBACK_REPLY });
           }
           return json(data, 200, request);
         }
@@ -1223,13 +1271,14 @@ export default {
           }, 200, request);
         }
 
-        return json({ error: "Ruta API no encontrada." }, 404, request);
+        return json({ error: "Ruta API no encontrada." }, 404);
       } catch (err) {
-        return json({ error: err?.message || "Error interno en Worker." }, 500, request);
+        console.error("Worker API request failed:", err);
+        return json({ reply: CHAT_FALLBACK_REPLY });
       }
     }
 
-    return json({ error: "Ruta no encontrada." }, 404, request);
+    return json({ error: "Ruta no encontrada." }, 404);
   },
 
   async scheduled(controller, env, ctx) {

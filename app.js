@@ -1,24 +1,13 @@
 // J.A.R.V.I.S. — Controlador principal (Módulos, Calendario, Mi Panel, Chat, Energía)
+const WORKER_URL = "https://jarvix-worker.jtsolucionesni.workers.dev";
 (() => {
   const $ = (id) => document.getElementById(id);
   const KEY_PREFIX = "jp_";
-  const CHAT_API_URL = "https://jarvix-worker.jtsolucionesni.workers.dev/api/chat";
-  const DEFAULT_API_URL = "https://jarvix-worker.jtsolucionesni.workers.dev";
-
-  function getApiUrl() {
-    const configuredUrl = (read("api_url", DEFAULT_API_URL) || DEFAULT_API_URL).replace(/\/+$/, "");
-    const apiUrl = configuredUrl.replace(
-      "jarvis-worker.jtsolucionesni.workers.dev",
-      "jarvix-worker.jtsolucionesni.workers.dev"
-    );
-    if (apiUrl !== configuredUrl) write("api_url", apiUrl);
-    return apiUrl;
-  }
 
   async function apiRequest(path, options = {}) {
     const key = (read("api_key", "") || "").trim();
     if (!key) throw new Error("Conecta JARVIX desde Inicio → Configurar conexión segura.");
-    const requestUrl = `${getApiUrl()}${path}`;
+    const requestUrl = `${WORKER_URL}${path}`;
     const method = (options.method || "GET").toUpperCase();
     console.info(`[JARVIX] ${method} ${requestUrl}`);
     const response = await fetch(requestUrl, {
@@ -353,7 +342,6 @@
     if (id === "modal-memoria") renderMemories();
     if (id === "modal-ajustes") syncPrefsUI();
     if (id === "modal-api") {
-      if ($("api-url-input")) $("api-url-input").value = getApiUrl();
       if ($("api-key-input")) $("api-key-input").value = read("api_key", "") || "";
       if ($("api-modal-status")) $("api-modal-status").textContent = "";
     }
@@ -804,8 +792,9 @@
     if (statusEl) statusEl.textContent = "Procesando en núcleo J.A.R.V.I.S...";
 
     try {
-      console.info(`[JARVIX] POST ${CHAT_API_URL}`);
-      const response = await fetch(CHAT_API_URL, {
+      const requestUrl = `${WORKER_URL}/chat`;
+      console.info(`[JARVIX] POST ${requestUrl}`);
+      const response = await fetch(requestUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: prompt })
@@ -929,13 +918,13 @@
         list.append(makeRemoteCard(item.title, detail, [
           { label: Number(item.done) ? "Reabrir" : "Completar", onClick: async () => {
             try {
-              await apiRequest(`/api/reminders/${item.id}`, { method: "PUT", body: JSON.stringify({ done: !Number(item.done) }) });
+              await apiRequest(`/api/reminders/${item.id}`, { method: "POST", body: JSON.stringify({ done: !Number(item.done) }) });
               await renderRemoteReminders();
             } catch (error) { setRemoteStatus("reminders-status", error.message, true); }
           } },
           { label: "Eliminar", danger: true, onClick: async () => {
             try {
-              await apiRequest(`/api/reminders/${item.id}`, { method: "DELETE" });
+              await apiRequest(`/api/reminders/${item.id}`, { method: "POST", body: JSON.stringify({ action: "delete" }) });
               await renderRemoteReminders();
               toast("Recordatorio eliminado");
             } catch (error) { setRemoteStatus("reminders-status", error.message, true); }
@@ -1074,13 +1063,11 @@
   });
 
   $("api-connect")?.addEventListener("click", async () => {
-    const url = ($("api-url-input")?.value || DEFAULT_API_URL).trim().replace(/\/+$/, "");
     const key = ($("api-key-input")?.value || "").trim();
-    if (!/^https:\/\/[^/]+$/i.test(url) || !key) {
-      setRemoteStatus("api-modal-status", "Introduce una URL HTTPS válida y la ADMIN_KEY.", true);
+    if (!key) {
+      setRemoteStatus("api-modal-status", "Introduce la ADMIN_KEY.", true);
       return;
     }
-    write("api_url", url);
     write("api_key", key);
     setRemoteStatus("api-modal-status", "Verificando credenciales y Worker…");
     try {
@@ -2782,6 +2769,6 @@
   }
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("service-worker.js?v=11").catch(() => {});
+    navigator.serviceWorker.register("service-worker.js?v=12").catch(() => {});
   }
 })();

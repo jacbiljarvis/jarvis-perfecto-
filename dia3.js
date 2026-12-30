@@ -6,10 +6,9 @@ const hoy=()=>new Date().toLocaleDateString("es-NI");
 const nuevo=(t,texto,p)=>{const e=document.createElement(t);e.textContent=texto;p.append(e);return e;};
 async function gemini(modelos,cuerpo){
  const k=(leer("api_key")||"").trim();if(!k)throw new Error("Configure el acceso seguro a JARVIX para usar esta función, Señor.");
- const base=(leer("api_url")||"https://jarvix-worker.jtsolucionesni.workers.dev").replace(/\/+$/,"");
  let ultimo;
  for(const m of modelos){
-  const r=await fetch(`${base}/api/gemini`,{method:"POST",headers:{"Content-Type":"application/json","X-Jarvix-Access":k},body:JSON.stringify({model:m,request:cuerpo}),signal:AbortSignal.timeout(60000)}).catch(()=>{throw new Error("JARVIX no contestó. Revise su conexión, Señor.");});
+  const r=await fetch(`${WORKER_URL}/api/gemini`,{method:"POST",headers:{"Content-Type":"application/json","X-Jarvix-Access":k},body:JSON.stringify({model:m,request:cuerpo}),signal:AbortSignal.timeout(60000)}).catch(()=>{throw new Error("JARVIX no contestó. Revise su conexión, Señor.");});
   const j=await r.json().catch(()=>({}));
   if(r.ok)return j.candidates?.[0]?.content?.parts||[];
   ultimo=new Error(j.error||("JARVIX respondió: "+r.status));
