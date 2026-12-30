@@ -6,7 +6,7 @@ compatibility_date = "2026-12-30"
 binding = "DB"
 database_name = "jarvix-db"
 # Pega aquí tu database_id real de Cloudflare D1 si despliegas con wrangler CLI:
-database_id = "REEMPLAZA_CON_TU_DATABASE_ID"
+database_id = "e2f6141a-238b-4985-bedf-1b4099acb942"
 
 [vars]
 MEMORY_RETENTION_DAYS = "180"
