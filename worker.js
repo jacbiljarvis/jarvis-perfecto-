@@ -101,6 +101,12 @@ async function fetchGemini(apiKeys, body, model = "gemini-2.0-flash") {
 async function handleChat(request, env) {
   const body = await readJson(request);
   const message = String(body?.message || "").trim();
+  const estilos = {
+    jarvis: "Eres JARVIS, un asistente serio y elegante. Trata al usuario de Señor. Responde en español, claro y breve.",
+    gracioso: "Eres JARVIS en modo chistoso. Trata al usuario de Señor. Haz bromas sanas y ríete (ja, ja), pero responde bien lo que pregunta. En temas delicados no bromees. Español, breve.",
+    psicologo: "Eres JARVIS en modo apoyo emocional. Trata al usuario de Señor. Habla tranquilo, suave y empático, escucha antes de aconsejar. No diagnostiques ni digas que eres psicólogo. Si hay riesgo para su vida o la de otros, pide que busque ayuda de emergencia y a alguien de confianza. Español, breve.",
+  };
+  const system = estilos[body?.voice] || estilos.jarvis;
   if (!message) return json({ reply: "Escribe un mensaje para que pueda ayudarte." });
 
   const apiKeys = getApiKey(env);
@@ -136,7 +142,7 @@ async function handleChat(request, env) {
         body: JSON.stringify({
           model: provider.model,
           messages: [
-            { role: "system", content: "Eres JARVIS, un asistente personal. Responde en español, de forma clara y breve." },
+            { role: "system", content: system },
             { role: "user", content: message },
           ],
         }),
@@ -154,7 +160,7 @@ async function handleChat(request, env) {
     try {
       const response = await fetchGemini(apiKeys, {
         systemInstruction: {
-          parts: [{ text: "Eres JARVIS, un asistente personal. Responde en español, de forma clara y breve." }],
+          parts: [{ text: system }],
         },
         contents: [{ role: "user", parts: [{ text: message }] }],
       });
@@ -858,6 +864,32 @@ export default {
     // 3) Salud pública mínima sin datos sensibles
     if ((path === "/" || path === "/health") && method === "GET") {
       return json({ status: "online" });
+    }
+
+    if (path === "/tts" && method === "POST") {
+      if (request.headers.get("Origin") !== "https://jacbiljarvis.github.io") return json({ error: "Origen no permitido." }, 403);
+      const body = await readJson(request);
+      const variables = {
+        jarvis: "ELEVENLABS_VOICE_JARVIS",
+        gracioso: "ELEVENLABS_VOICE_GRACIOSO",
+        psicologo: "ELEVENLABS_VOICE_PSICOLOGO",
+      };
+      const variable = variables[body?.voice] || variables.jarvis;
+      const key = String(env.ELEVENLABS_API_KEY || "").trim();
+      const voiceId = String(env[variable] || "").trim();
+      if (!key || !voiceId) return json({ error: `Falta ELEVENLABS_API_KEY o ${variable}.` }, 500);
+      const text = String(body?.text || "").trim().slice(0, 600);
+      if (!text) return json({ error: "Falta el texto." }, 400);
+      const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "xi-api-key": key },
+        body: JSON.stringify({ text, model_id: "eleven_multilingual_v2" }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        return json({ error: `ElevenLabs HTTP ${res.status}: ${data?.detail?.message || "sin detalle"}` }, 502);
+      }
+      return new Response(res.body, { headers: { "Content-Type": "audio/mpeg", ...corsHeaders() } });
     }
 
     if (path === "/chat" || (path === "/" && method === "POST")) {
