@@ -8,6 +8,8 @@
 
 const RETENTION_DAYS = 180; // 6 meses de memoria JARVIX
 const CHAT_FALLBACK_REPLY = "No pude conectar con el asistente de IA ahora mismo. Inténtalo de nuevo en un momento.";
+const CHAT_MISSING_KEY_REPLY =
+  "Falta configurar una clave de IA en el Worker. Configura OPENROUTER_API_KEY, OPENAI_API_KEY, GROQ_API_KEY o GEMINI_API_KEY (también GEMINI_API_KEY_1 a GEMINI_API_KEY_5) en Cloudflare.";
 
 // ---------- CORS Helpers ----------
 function corsHeaders() {
@@ -104,6 +106,12 @@ async function handleChat(request, env) {
   const apiKeys = getApiKey(env);
   const providers = [
     {
+      name: "OpenRouter",
+      key: String(env.OPENROUTER_API_KEY || "").trim(),
+      url: "https://openrouter.ai/api/v1/chat/completions",
+      model: "openai/gpt-4o-mini",
+    },
+    {
       name: "OpenAI",
       key: String(env.OPENAI_API_KEY || "").trim(),
       url: "https://api.openai.com/v1/chat/completions",
@@ -160,7 +168,8 @@ async function handleChat(request, env) {
   }
 
   if (!providers.length && !apiKeys.length) {
-    console.error("Chat AI unavailable: configure OPENAI_API_KEY, GROQ_API_KEY, or GEMINI_API_KEY.");
+    console.error("Chat AI unavailable: configure OPENROUTER_API_KEY, OPENAI_API_KEY, GROQ_API_KEY, or GEMINI_API_KEY.");
+    return json({ reply: CHAT_MISSING_KEY_REPLY });
   }
   return json({ reply: CHAT_FALLBACK_REPLY });
 }
@@ -1075,7 +1084,7 @@ export default {
           const apiKeys = getApiKey(env);
           if (!apiKeys.length) {
             console.error("Gemini request unavailable: no GEMINI_API_KEY values are configured.");
-            return json({ reply: CHAT_FALLBACK_REPLY });
+            return json({ reply: CHAT_MISSING_KEY_REPLY });
           }
           const geminiResponse = await fetchGemini(apiKeys, body.request, model);
           const data = await geminiResponse.json().catch(() => ({}));

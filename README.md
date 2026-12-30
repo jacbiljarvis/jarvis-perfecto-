@@ -37,7 +37,7 @@ App web móvil / PWA futurista estilo **Iron Man**, nivel película: fondo negro
 
 ## Configuración
 
-1. En Cloudflare, configura `JARVIX_ACCESS_SECRET` como secret del Worker (`wrangler secret put JARVIX_ACCESS_SECRET`) y comprueba el binding D1 `DB` para `jarvix-db`. Para el chat, configura al menos una clave `OPENAI_API_KEY`, `GROQ_API_KEY` o `GEMINI_API_KEY`; si falta, el Worker devuelve un mensaje de respaldo.
+1. En Cloudflare, configura `JARVIX_ACCESS_SECRET` como secret del Worker (`wrangler secret put JARVIX_ACCESS_SECRET`) y comprueba el binding D1 `DB` para `jarvix-db`. Para el chat, configura al menos una clave `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `GROQ_API_KEY` o `GEMINI_API_KEY` (también admite `GEMINI_API_KEY_1` a `GEMINI_API_KEY_5`). OpenRouter usa `openai/gpt-4o-mini`; si un proveedor no tiene clave o falla, el Worker continúa con el siguiente configurado. Si falta toda clave, lo indica en la respuesta.
 2. Configura también `WEBHOOK_VERIFY_TOKEN` como secret remoto si utilizas el webhook.
 3. Ejecuta `schema.sql` en D1 para crear las tablas base y la tabla `memories` de retención semestral.
 4. Abre la app y pulsa **Configurar conexión segura**; pega el secreto de acceso y usa **Guardar y probar**.

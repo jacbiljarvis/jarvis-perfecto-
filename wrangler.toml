@@ -14,4 +14,5 @@ MEMORY_RETENTION_DAYS = "180"
 # Secretos recomendados (no guardar valores reales en GitHub):
 # wrangler secret put WEBHOOK_VERIFY_TOKEN
 # wrangler secret put ADMIN_KEY
+# wrangler secret put OPENROUTER_API_KEY
 # wrangler secret put GEMINI_API_KEY_1 # añade hasta GEMINI_API_KEY_5 para rotación del Worker
