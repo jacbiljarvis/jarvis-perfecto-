@@ -1,11 +1,11 @@
-const C = "jarvis-hud-v15";
+const C = "jarvis-hud-v16";
 const F = [
   "./",
   "index.html",
-  "style.css?v=10",
+  "style.css?v=13",
   "panel-maestro-fx.js?v=9",
   "jarvis-agentes.js?v=1",
-  "app.js?v=14",
+  "app.js?v=15",
   "reactor.js?v=9",
   "manifest.json",
   "icon-192.png",
@@ -14,7 +14,11 @@ const F = [
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
-  e.waitUntil(caches.open(C).then((c) => c.addAll(F)));
+  e.waitUntil(
+    caches.open(C).then((c) =>
+      c.addAll(F.map((u) => new Request(new URL(u, self.location.href), { cache: "reload" })))
+    )
+  );
 });
 
 self.addEventListener("activate", (e) => {
@@ -28,7 +32,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: "no-cache" })
       .then((res) => {
         if (res && res.ok && e.request.url.startsWith(self.location.origin)) {
           const copy = res.clone();
