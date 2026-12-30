@@ -6229,4 +6229,910 @@ button,
   }
 }
 
+/* ============================================================
+   CABINA IRON MAN — 4 VENTANAS SEPARADAS (CAPA FINAL)
+   Fondo #020409 · Estrellas · Neón #00E5FF · 2x2 en PC
+   ============================================================ */
+
+:root {
+  --cabin-bg: #020409;
+  --cabin-blue: #00E5FF;
+  --cabin-green: #00FF88;
+  --cabin-gold: #FFD700;
+}
+
+html,
+body {
+  background: #020409;
+}
+
+body {
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 38%, rgba(0, 229, 255, 0.10), transparent 66%),
+    radial-gradient(ellipse 90% 60% at 50% 100%, rgba(0, 110, 200, 0.10), transparent 72%),
+    #020409;
+}
+
+.device-shell {
+  background:
+    radial-gradient(ellipse 95% 58% at 50% 34%, rgba(0, 229, 255, 0.12), transparent 66%),
+    radial-gradient(ellipse 75% 42% at 50% 100%, rgba(0, 132, 255, 0.10), transparent 72%),
+    #020409;
+}
+
+.device-shell.is-reactor-mode {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(0, 229, 255, 0.16) 0%, rgba(0, 74, 130, 0.10) 40%, rgba(2, 4, 9, 1) 78%),
+    #020409;
+}
+
+/* Estrellas sutiles + resplandor azul en los bordes */
+.device-shell::before,
+.pm-screen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 22px 34px, rgba(255, 255, 255, 0.85) 50%, transparent 51%),
+    radial-gradient(1px 1px at 148px 92px, rgba(160, 240, 255, 0.75) 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 86px 168px, rgba(255, 255, 255, 0.7) 50%, transparent 51%),
+    radial-gradient(1px 1px at 210px 58px, rgba(120, 225, 255, 0.7) 50%, transparent 51%),
+    radial-gradient(1px 1px at 54px 250px, rgba(255, 255, 255, 0.55) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 268px 196px, rgba(255, 255, 255, 0.65) 50%, transparent 51%);
+  background-size: 300px 300px, 340px 340px, 260px 260px, 380px 380px, 320px 320px, 420px 420px;
+  opacity: 0.5;
+  animation: cabinStarsDrift 80s linear infinite;
+}
+
+@keyframes cabinStarsDrift {
+  to { background-position: 300px 300px, -340px 340px, 260px -260px, -380px 380px, 320px 320px, -420px 420px; }
+}
+
+/* Panel Maestro a pantalla completa: permite el 2x2 en PC */
+.device-shell.is-master-mode {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+}
+
+.pm-screen {
+  border: none;
+  background:
+    radial-gradient(ellipse 85% 45% at 50% 0%, rgba(0, 229, 255, 0.14), transparent 62%),
+    radial-gradient(ellipse 85% 50% at 50% 100%, rgba(0, 110, 220, 0.10), transparent 70%),
+    #020409;
+  box-shadow:
+    inset 0 0 120px rgba(0, 229, 255, 0.10),
+    inset 0 0 0 1px rgba(0, 229, 255, 0.16);
+}
+
+.pm-screen.is-night .cabin-window {
+  filter: brightness(0.86) saturate(0.9);
+}
+
+.pm-screen.is-night .pm-aurora {
+  opacity: 0.45;
+}
+
+.pm-screen.is-meeting .cabin-window {
+  border-color: rgba(255, 215, 0, 0.6);
+  box-shadow:
+    0 0 26px rgba(255, 215, 0, 0.18),
+    inset 0 0 34px rgba(255, 215, 0, 0.07);
+}
+
+/* Layout general del panel */
+.pm-master-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.pm-master-main,
+.pm-company-sidebar {
+  width: 100%;
+  max-width: 1400px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.pm-company-nav {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* ---------- Rejilla de 4 ventanas ---------- */
+.cabin-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.cabin-window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px 16px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(0, 229, 255, 0.55);
+  background:
+    radial-gradient(ellipse 90% 60% at 50% 0%, rgba(0, 229, 255, 0.10), transparent 70%),
+    linear-gradient(160deg, rgba(6, 20, 36, 0.82), rgba(2, 6, 14, 0.94));
+  box-shadow:
+    0 0 0 1px rgba(0, 229, 255, 0.08),
+    0 0 26px rgba(0, 229, 255, 0.16),
+    inset 0 0 34px rgba(0, 229, 255, 0.07);
+  scroll-margin-top: 18px;
+  overflow: hidden;
+}
+
+/* Esquinas con luz neón */
+.cabin-window::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  pointer-events: none;
+  background:
+    linear-gradient(#9BF8FF, #9BF8FF) 0 0 / 26px 2px no-repeat,
+    linear-gradient(#9BF8FF, #9BF8FF) 0 0 / 2px 26px no-repeat,
+    linear-gradient(#9BF8FF, #9BF8FF) 100% 0 / 26px 2px no-repeat,
+    linear-gradient(#9BF8FF, #9BF8FF) 100% 0 / 2px 26px no-repeat,
+    linear-gradient(#9BF8FF, #9BF8FF) 0 100% / 26px 2px no-repeat,
+    linear-gradient(#9BF8FF, #9BF8FF) 0 100% / 2px 26px no-repeat,
+    linear-gradient(#9BF8FF, #9BF8FF) 100% 100% / 26px 2px no-repeat,
+    linear-gradient(#9BF8FF, #9BF8FF) 100% 100% / 2px 26px no-repeat;
+  filter: drop-shadow(0 0 6px rgba(0, 229, 255, 0.85));
+  opacity: 0.9;
+}
+
+.cabin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cabin-title {
+  margin: 0;
+  color: var(--cabin-blue);
+  font: 800 clamp(17px, 2.1vw, 23px) / 1.15 "Orbitron", var(--font-display, sans-serif);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  text-shadow:
+    0 0 12px rgba(0, 229, 255, 0.65),
+    0 0 28px rgba(0, 229, 255, 0.25);
+}
+
+.cabin-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  background: rgba(0, 229, 255, 0.08);
+  color: rgba(255, 255, 255, 0.86);
+  font: 700 10px "Rajdhani", var(--font-hud, sans-serif);
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+}
+
+.cabin-tag i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cabin-blue);
+  box-shadow: 0 0 8px var(--cabin-blue);
+}
+
+.cabin-tag-green {
+  border-color: rgba(0, 255, 136, 0.4);
+  background: rgba(0, 255, 136, 0.08);
+}
+
+.cabin-tag-green i {
+  background: var(--cabin-green);
+  box-shadow: 0 0 8px var(--cabin-green);
+}
+
+/* ---------- Ventana 1: Dashboard ---------- */
+.cabin-kpi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 14px 18px;
+  border-radius: 14px;
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.05), rgba(4, 12, 22, 0.62));
+  overflow: hidden;
+}
+
+.cabin-kpi::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: currentColor;
+  box-shadow: 0 0 14px currentColor;
+}
+
+.cabin-kpi-green {
+  color: var(--cabin-green);
+  border: 1px solid rgba(0, 255, 136, 0.45);
+  box-shadow: 0 0 22px rgba(0, 255, 136, 0.14), inset 0 0 22px rgba(0, 255, 136, 0.06);
+}
+
+.cabin-kpi-gold {
+  color: var(--cabin-gold);
+  border: 1px solid rgba(255, 215, 0, 0.45);
+  box-shadow: 0 0 22px rgba(255, 215, 0, 0.14), inset 0 0 22px rgba(255, 215, 0, 0.06);
+}
+
+.cabin-kpi-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: rgba(255, 255, 255, 0.8);
+  font: 600 12px "Rajdhani", var(--font-hud, sans-serif);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+.cabin-kpi-symbol {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1px solid currentColor;
+  font: 800 12px "Orbitron", var(--font-display, sans-serif);
+  letter-spacing: 0;
+}
+
+.cabin-kpi-green .cabin-kpi-symbol {
+  color: var(--cabin-green);
+  background: rgba(0, 255, 136, 0.12);
+}
+
+.cabin-kpi-gold .cabin-kpi-symbol {
+  color: var(--cabin-gold);
+  background: rgba(255, 215, 0, 0.12);
+}
+
+.cabin-kpi-value {
+  color: inherit;
+  font: 800 clamp(28px, 3.6vw, 40px) / 1 "Orbitron", var(--font-display, sans-serif);
+  letter-spacing: 0.01em;
+  text-shadow: 0 0 18px currentColor;
+  overflow-wrap: anywhere;
+}
+
+.cabin-kpi-green .cabin-kpi-value {
+  color: var(--cabin-green);
+  text-shadow: 0 0 18px rgba(0, 255, 136, 0.55);
+}
+
+.cabin-kpi-gold .cabin-kpi-value {
+  color: var(--cabin-gold);
+  text-shadow: 0 0 18px rgba(255, 215, 0, 0.55);
+}
+
+.cabin-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 150px;
+  padding: 18px 12px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 229, 255, 0.22);
+  background:
+    repeating-linear-gradient(to top, rgba(0, 229, 255, 0.07) 0 1px, transparent 1px 30px),
+    linear-gradient(180deg, rgba(0, 229, 255, 0.05), rgba(2, 8, 16, 0.6));
+}
+
+.cabin-chart i {
+  position: relative;
+  flex: 1 1 0;
+  height: var(--h, 30%);
+  min-width: 0;
+  border-radius: 5px 5px 0 0;
+  background: linear-gradient(180deg, #8CF6FF, #00B8FF 45%, #0062C8);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transform-origin: bottom;
+  animation: cabinBarRise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cabin-chart i::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 0 10px 2px #00E5FF, 0 0 18px 4px rgba(0, 229, 255, 0.6);
+}
+
+.cabin-chart i:nth-child(2n) { animation-delay: 0.07s; }
+.cabin-chart i:nth-child(3n) { animation-delay: 0.14s; }
+
+@keyframes cabinBarRise {
+  from { transform: scaleY(0.1); opacity: 0.2; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+
+.cabin-dashboard-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  font: 600 13px "Rajdhani", var(--font-hud, sans-serif);
+  color: #FFFFFF;
+}
+
+.cabin-active-users {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 255, 136, 0.4);
+  background: rgba(0, 255, 136, 0.08);
+  letter-spacing: 0.05em;
+}
+
+.cabin-active-users strong {
+  color: var(--cabin-green);
+  font: 800 18px "Orbitron", var(--font-display, sans-serif);
+  text-shadow: 0 0 10px rgba(0, 255, 136, 0.6);
+}
+
+.cabin-pulse-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--cabin-green);
+  box-shadow: 0 0 10px var(--cabin-green);
+  animation: cabinBlink 1.6s ease-in-out infinite;
+}
+
+.cabin-foot-note {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+@keyframes cabinBlink {
+  0%, 100% { opacity: 1; box-shadow: 0 0 10px #00FF88; }
+  50% { opacity: 0.3; box-shadow: 0 0 2px #00FF88; }
+}
+
+/* ---------- Ventana 2: Control Maestro ---------- */
+.cabin-switches {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cabin-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 14px 10px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 229, 255, 0.22);
+  background: linear-gradient(120deg, rgba(0, 229, 255, 0.07), rgba(3, 10, 20, 0.72));
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cabin-switch-row:active {
+  border-color: rgba(0, 229, 255, 0.7);
+  box-shadow: inset 0 0 18px rgba(0, 229, 255, 0.16);
+}
+
+.cabin-switch-name {
+  color: #FFFFFF;
+  font: 700 clamp(15px, 1.6vw, 18px) "Rajdhani", var(--font-hud, sans-serif);
+  letter-spacing: 0.03em;
+}
+
+.cabin-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.cabin-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.cabin-switch-track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 70px;
+  height: 38px;
+  border-radius: 999px;
+  background: rgba(110, 122, 134, 0.35);
+  border: 1px solid rgba(160, 172, 184, 0.55);
+  transition: background 0.25s, border-color 0.25s, box-shadow 0.25s;
+}
+
+.cabin-switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #9AA4AD;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  transition: left 0.25s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s, box-shadow 0.25s;
+}
+
+.cabin-switch input:checked + .cabin-switch-track .cabin-switch-knob {
+  left: 35px;
+  background: #FFFFFF;
+}
+
+.cabin-switch-green input:checked + .cabin-switch-track {
+  background: rgba(0, 255, 136, 0.28);
+  border-color: var(--cabin-green);
+  box-shadow: 0 0 16px rgba(0, 255, 136, 0.45), inset 0 0 10px rgba(0, 255, 136, 0.25);
+}
+
+.cabin-switch-green input:checked + .cabin-switch-track .cabin-switch-knob {
+  box-shadow: 0 0 12px #00FF88;
+}
+
+.cabin-switch-blue input:checked + .cabin-switch-track {
+  background: rgba(0, 229, 255, 0.28);
+  border-color: var(--cabin-blue);
+  box-shadow: 0 0 16px rgba(0, 229, 255, 0.45), inset 0 0 10px rgba(0, 229, 255, 0.25);
+}
+
+.cabin-switch-blue input:checked + .cabin-switch-track .cabin-switch-knob {
+  box-shadow: 0 0 12px #00E5FF;
+}
+
+.cabin-switch-gray input:checked + .cabin-switch-track {
+  background: rgba(160, 172, 184, 0.35);
+  border-color: rgba(200, 210, 220, 0.7);
+}
+
+.cabin-switch-text {
+  min-width: 32px;
+  color: #8B97A3;
+  font: 800 14px "Orbitron", var(--font-display, sans-serif);
+  letter-spacing: 0.06em;
+}
+
+.cabin-switch-green input:checked ~ .cabin-switch-text {
+  color: var(--cabin-green);
+  text-shadow: 0 0 10px rgba(0, 255, 136, 0.7);
+}
+
+.cabin-switch-blue input:checked ~ .cabin-switch-text {
+  color: var(--cabin-blue);
+  text-shadow: 0 0 10px rgba(0, 229, 255, 0.7);
+}
+
+.cabin-switch-gray input:checked ~ .cabin-switch-text {
+  color: #C9D3DC;
+}
+
+.cabin-switch input:focus-visible + .cabin-switch-track {
+  outline: 2px solid var(--cabin-blue);
+  outline-offset: 3px;
+}
+
+.cabin-btn-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: auto;
+}
+
+.cabin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 229, 255, 0.6);
+  background: linear-gradient(160deg, rgba(0, 229, 255, 0.16), rgba(2, 8, 16, 0.85));
+  color: #FFFFFF !important;
+  font: 800 12px "Orbitron", var(--font-display, sans-serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.18), inset 0 0 12px rgba(0, 229, 255, 0.08);
+  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cabin-btn:hover {
+  box-shadow: 0 0 22px rgba(0, 229, 255, 0.42), inset 0 0 14px rgba(0, 229, 255, 0.16);
+}
+
+.cabin-btn:active {
+  transform: scale(0.97);
+  box-shadow: 0 0 26px rgba(0, 229, 255, 0.7), inset 0 0 18px rgba(0, 229, 255, 0.3);
+}
+
+.cabin-btn-blue {
+  border-color: rgba(0, 229, 255, 0.85);
+  background: linear-gradient(160deg, rgba(0, 229, 255, 0.32), rgba(0, 90, 160, 0.38));
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.32), inset 0 0 12px rgba(0, 229, 255, 0.14);
+}
+
+.cabin-btn-red {
+  border-color: rgba(255, 96, 116, 0.75);
+  background: linear-gradient(160deg, rgba(255, 96, 116, 0.24), rgba(44, 8, 14, 0.72));
+  box-shadow: 0 0 16px rgba(255, 96, 116, 0.24), inset 0 0 12px rgba(255, 96, 116, 0.1);
+}
+
+.cabin-btn-dark {
+  border-color: rgba(150, 170, 190, 0.55);
+  background: linear-gradient(160deg, rgba(30, 42, 58, 0.82), rgba(2, 6, 12, 0.92));
+  box-shadow: 0 0 14px rgba(120, 150, 180, 0.16), inset 0 0 12px rgba(120, 150, 180, 0.08);
+}
+
+.cabin-btn-gold {
+  border-color: rgba(255, 215, 0, 0.85);
+  background: linear-gradient(160deg, rgba(255, 215, 0, 0.24), rgba(60, 44, 0, 0.52));
+  box-shadow: 0 0 16px rgba(255, 215, 0, 0.28), inset 0 0 12px rgba(255, 215, 0, 0.12);
+}
+
+.cabin-btn.is-active {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3), 0 0 26px rgba(0, 229, 255, 0.6);
+}
+
+.cabin-btn-gold.is-active {
+  box-shadow: 0 0 0 2px rgba(255, 215, 0, 0.65), 0 0 26px rgba(255, 215, 0, 0.55);
+}
+
+/* ---------- Ventana 3: Agentes ---------- */
+.cabin-agent-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.cabin-agent-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--av, #00E5FF) 42%, transparent);
+  background: linear-gradient(120deg, rgba(0, 229, 255, 0.08), rgba(3, 10, 20, 0.74));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.cabin-agent-photo {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid var(--av, #00E5FF);
+  background: #04101C;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--av, #00E5FF) 50%, transparent), inset 0 0 12px rgba(0, 229, 255, 0.3);
+}
+
+.cabin-agent-photo svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cabin-agent-info {
+  min-width: 0;
+}
+
+.cabin-agent-info h4 {
+  margin: 0;
+  color: #FFFFFF;
+  font: 800 clamp(20px, 2vw, 26px) / 1 "Orbitron", var(--font-display, sans-serif);
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 12px rgba(255, 255, 255, 0.25);
+}
+
+.cabin-agent-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  color: var(--cabin-green);
+  font: 800 12px "Orbitron", var(--font-display, sans-serif);
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 10px rgba(0, 255, 136, 0.6);
+}
+
+.cabin-agent-status i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cabin-green);
+  box-shadow: 0 0 10px var(--cabin-green);
+  animation: cabinBlink 1.2s ease-in-out infinite;
+}
+
+.cabin-agent-info p {
+  margin: 5px 0 0;
+  color: rgba(255, 255, 255, 0.9);
+  font: 500 13px / 1.3 "Rajdhani", var(--font-hud, sans-serif);
+  letter-spacing: 0.02em;
+}
+
+.cabin-agent-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 229, 255, 0.8);
+  background: linear-gradient(160deg, rgba(0, 229, 255, 0.28), rgba(0, 70, 130, 0.42));
+  color: #FFFFFF !important;
+  font: 800 12px "Orbitron", var(--font-display, sans-serif);
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.3);
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.cabin-agent-btn:active {
+  transform: scale(0.96);
+  box-shadow: 0 0 24px rgba(0, 229, 255, 0.7);
+}
+
+/* ---------- Ventana 4: Vista 3D + Organigrama ---------- */
+.cabin-view3d-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cabin-city {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 210px;
+  border-radius: 14px;
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 78%, rgba(0, 130, 210, 0.24), rgba(2, 6, 14, 0.88) 76%);
+  perspective: 900px;
+  scroll-margin-top: 18px;
+}
+
+.cabin-city::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0, 229, 255, 0.05) 0 1px, transparent 1px 4px);
+  opacity: 0.5;
+}
+
+.cabin-city svg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: block;
+  transform-origin: 50% 68%;
+  animation: cabinCitySway 9s ease-in-out infinite alternate;
+}
+
+@keyframes cabinCitySway {
+  from { transform: rotateY(-15deg) translateX(-4px); }
+  to { transform: rotateY(15deg) translateX(4px); }
+}
+
+.cabin-beacon {
+  animation: cabinBeacon 1.8s ease-in-out infinite;
+}
+
+@keyframes cabinBeacon {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+.cabin-org {
+  padding: 8px 6px 6px;
+  border-radius: 14px;
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  background: linear-gradient(180deg, rgba(0, 229, 255, 0.05), rgba(2, 8, 16, 0.66));
+  scroll-margin-top: 18px;
+}
+
+.cabin-org svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.cabin-org-line {
+  stroke-dasharray: 5 5;
+  animation: cabinDash 1.6s linear infinite;
+}
+
+@keyframes cabinDash {
+  to { stroke-dashoffset: -20; }
+}
+
+.cabin-org-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cabinNodePulse 2.6s ease-in-out infinite;
+}
+
+@keyframes cabinNodePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
+
+/* ---------- Herramientas existentes (plegadas) ---------- */
+.cabin-tools {
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid rgba(0, 229, 255, 0.25);
+  background: linear-gradient(160deg, rgba(0, 229, 255, 0.05), rgba(2, 8, 16, 0.72));
+  overflow: hidden;
+}
+
+.cabin-tools > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 52px;
+  padding: 12px 16px;
+  list-style: none;
+  cursor: pointer;
+  color: var(--cabin-blue);
+  font: 800 12px "Orbitron", var(--font-display, sans-serif);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 0 0 10px rgba(0, 229, 255, 0.5);
+}
+
+.cabin-tools > summary::-webkit-details-marker {
+  display: none;
+}
+
+.cabin-tools > summary::after {
+  content: "+";
+  font-size: 20px;
+  line-height: 1;
+}
+
+.cabin-tools[open] > summary::after {
+  content: "\2212";
+}
+
+.cabin-tools-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 10px 14px;
+}
+
+.cabin-tools-body > * {
+  width: 100%;
+  max-width: none !important;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 380px) {
+  .cabin-window {
+    padding: 14px 12px;
+  }
+
+  .cabin-agent-card {
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .cabin-agent-photo {
+    width: 68px;
+    height: 68px;
+  }
+
+  .cabin-agent-btn {
+    min-width: 56px;
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+
+  .cabin-switch-track {
+    width: 64px;
+  }
+
+  .cabin-switch input:checked + .cabin-switch-track .cabin-switch-knob {
+    left: 29px;
+  }
+}
+
+@media (min-width: 900px) {
+  .pm-scroll {
+    padding: 18px 26px calc(96px + var(--safe-b));
+    gap: 14px;
+  }
+
+  .pm-company-nav {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .pm-company-nav-btn {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 48px;
+  }
+
+  .cabin-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    align-items: stretch;
+  }
+
+  .cabin-window {
+    padding: 22px 22px 20px;
+  }
+
+  .cabin-chart {
+    height: 180px;
+  }
+
+  .cabin-city {
+    height: 240px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .pm-scroll {
+    padding: 22px 34px calc(96px + var(--safe-b));
+  }
+}
+
 
