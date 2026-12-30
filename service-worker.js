@@ -1,9 +1,10 @@
-const C = "jarvis-hud-v14";
+const C = "jarvis-hud-v15";
 const F = [
   "./",
   "index.html",
   "style.css?v=10",
   "panel-maestro-fx.js?v=9",
+  "jarvis-agentes.js?v=1",
   "app.js?v=14",
   "reactor.js?v=9",
   "manifest.json",
