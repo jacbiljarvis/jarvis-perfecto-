@@ -2225,6 +2225,10 @@ body.theme-light .chat-bubble.is-bot {
   min-height: 16px;
 }
 
+.chat-status.is-error {
+  color: #ff6b6b;
+}
+
 /* Energía */
 .energy-hero {
   display: flex;

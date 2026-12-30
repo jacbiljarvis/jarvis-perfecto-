@@ -16,7 +16,7 @@ function corsHeaders() {
   return {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "*",
+    "Access-Control-Allow-Headers": "Content-Type, X-Jarvix-Access, Authorization",
     "Access-Control-Max-Age": "86400",
   };
 }
@@ -866,30 +866,47 @@ export default {
       return json({ status: "online" });
     }
 
-    if (path === "/tts" && method === "POST") {
-      if (request.headers.get("Origin") !== "https://jacbiljarvis.github.io") return json({ error: "Origen no permitido." }, 403);
+    if (path === "/tts") {
+      if (method !== "POST") return json({ error: "Method Not Allowed" }, 405);
+      const origin = request.headers.get("Origin");
+      if (origin && origin !== "https://jacbiljarvis.github.io") return json({ error: "Origen no permitido." }, 403);
       const body = await readJson(request);
       const variables = {
         jarvis: "ELEVENLABS_VOICE_JARVIS",
         gracioso: "ELEVENLABS_VOICE_GRACIOSO",
         psicologo: "ELEVENLABS_VOICE_PSICOLOGO",
       };
-      const variable = variables[body?.voice] || variables.jarvis;
+      const voice = body?.voice || "jarvis";
+      const variable = variables[voice];
+      if (!variable) return json({ error: "Voz no válida. Usa jarvis, gracioso o psicologo." }, 400);
       const key = String(env.ELEVENLABS_API_KEY || "").trim();
       const voiceId = String(env[variable] || "").trim();
       if (!key || !voiceId) return json({ error: `Falta ELEVENLABS_API_KEY o ${variable}.` }, 500);
       const text = String(body?.text || "").trim().slice(0, 600);
       if (!text) return json({ error: "Falta el texto." }, 400);
-      const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "xi-api-key": key },
-        body: JSON.stringify({ text, model_id: "eleven_multilingual_v2" }),
-      });
+      let res;
+      try {
+        res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "xi-api-key": key },
+          body: JSON.stringify({ text, model_id: "eleven_multilingual_v2" }),
+        });
+      } catch (error) {
+        console.error("ElevenLabs TTS request failed:", error);
+        return json({ error: "No se pudo conectar con ElevenLabs. Revisa la conexión del Worker." }, 502);
+      }
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        return json({ error: `ElevenLabs HTTP ${res.status}: ${data?.detail?.message || "sin detalle"}` }, 502);
+        const detail = data?.detail?.message || data?.detail || data?.message || "sin detalle";
+        return json({ error: `ElevenLabs HTTP ${res.status}: ${detail}` }, 502);
       }
-      return new Response(res.body, { headers: { "Content-Type": "audio/mpeg", ...corsHeaders() } });
+      return new Response(res.body, {
+        headers: {
+          "Content-Type": "audio/mpeg",
+          "Cache-Control": "no-store",
+          ...corsHeaders(),
+        },
+      });
     }
 
     if (path === "/chat" || (path === "/" && method === "POST")) {

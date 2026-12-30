@@ -758,15 +758,22 @@ const WORKER_URL = "https://jarvix-worker.jtsolucionesni.workers.dev";
 
   let audioCtx, audioSource, voiceTurn = 0;
   function unlockAudio() {
-    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
-    audioCtx.resume();
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) throw new Error("Este navegador no permite reproducir audio.");
+    audioCtx ||= new AudioContext();
+    return audioCtx.state === "running" ? Promise.resolve() : audioCtx.resume();
+  }
+  function primeAudio() {
+    try {
+      unlockAudio().catch(() => {});
+    } catch {}
   }
   function stopVoice() {
     voiceTurn++;
     try { audioSource?.stop(); } catch {}
   }
-  document.addEventListener("pointerdown", unlockAudio, true);
-  document.addEventListener("keydown", unlockAudio, true);
+  document.addEventListener("pointerdown", primeAudio, true);
+  document.addEventListener("keydown", primeAudio, true);
   document.addEventListener("click", (e) => {
     if (e.target.closest?.("#btn-mic, #btn-rx-mic")) stopVoice();
     setTimeout(() => { if (read("habla", "1") === "0") stopVoice(); });
@@ -776,6 +783,11 @@ const WORKER_URL = "https://jarvix-worker.jtsolucionesni.workers.dev";
     if (read("habla", "1") === "0") return;
     stopVoice();
     const turn = voiceTurn;
+    const statusEl = $("voice-status");
+    if (statusEl) {
+      statusEl.textContent = "Generando audio...";
+      statusEl.classList.remove("is-error");
+    }
     try {
       const res = await fetch(`${WORKER_URL}/tts`, {
         method: "POST",
@@ -783,15 +795,24 @@ const WORKER_URL = "https://jarvix-worker.jtsolucionesni.workers.dev";
         body: JSON.stringify({ text: text.replace(/[*#_`]/g, ""), voice: read("voz", "jarvis") }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
-      unlockAudio();
       const buffer = await audioCtx.decodeAudioData(await res.arrayBuffer());
       if (turn !== voiceTurn || read("habla", "1") === "0") return;
+      await unlockAudio();
       audioSource = audioCtx.createBufferSource();
       audioSource.buffer = buffer;
       audioSource.connect(audioCtx.destination);
+      audioSource.onended = () => {
+        if (turn === voiceTurn && statusEl) statusEl.textContent = "";
+      };
       audioSource.start();
+      if (statusEl) statusEl.textContent = "Reproduciendo respuesta...";
     } catch (err) {
-      toast(`Voz: ${err.message}`);
+      const message = err instanceof Error ? err.message : String(err);
+      if (statusEl) {
+        statusEl.textContent = `No se pudo reproducir la voz: ${message}`;
+        statusEl.classList.add("is-error");
+      }
+      toast(`Voz: ${message}`);
     }
   }
 
@@ -884,6 +905,7 @@ const WORKER_URL = "https://jarvix-worker.jtsolucionesni.workers.dev";
     const input = $("ask-input");
     const val = input?.value || "";
     if (!val.trim()) return;
+    primeAudio();
     if (input) input.value = "";
     sendToJarvis(val);
   });
