@@ -2,6 +2,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const KEY_PREFIX = "jp_";
+  const CHAT_API_URL = "https://jarvis-perfecto.jacbiljarvis.workers.dev/api/chat";
   const DEFAULT_API_URL = "https://jarvix-worker.jtsolucionesni.workers.dev";
 
   function getApiUrl() {
@@ -269,8 +270,7 @@
     }
 
     const chatTag = $("chat-mode-tag");
-    const hasWorker = Boolean((read("api_key", "") || "").trim());
-    if (chatTag) chatTag.textContent = hasWorker ? "JARVIX · MEMORIA DE 6 MESES" : "NÚCLEO INTELIGENTE LOCAL";
+    if (chatTag) chatTag.textContent = "J.A.R.V.I.S. · WORKER";
 
     const lvlVal = Math.max(1, Math.min(99, Number(read("nivel", "7")) || 7));
     const lvlEl = $("panel-level-val");
@@ -773,38 +773,6 @@
     } catch {}
   }
 
-  function localJarvisReply(prompt) {
-    const q = prompt.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-    const user = getUserName();
-
-    if (/^(hola|buen[oa]s|hey)/.test(q)) {
-      return `Buenas noches, ${user}. A tus órdenes. ¿Qué protocolo ejecutamos?`;
-    }
-    if (/energia|bateria|reactor|estado|sistema/.test(q)) {
-      return `Reactor MK VII al 87% de carga. Diagnóstico general: Sistema Óptimo y Seguro Activo, ${user}.`;
-    }
-    if (/fecha|dia|hoy/.test(q)) {
-      return `Hoy es martes 29 de diciembre de 2026, ${user}.`;
-    }
-    if (/hora/.test(q)) {
-      const h = new Intl.DateTimeFormat("es-NI", { hour: "numeric", minute: "2-digit", hour12: true }).format(new Date());
-      return `En este momento son las ${h}, ${user}.`;
-    }
-    if (/evento|calendario|agenda/.test(q)) {
-      const evs = readJSON("eventos", []).filter((e) => e.d === TODAY_ISO);
-      if (!evs.length) return `No tienes eventos programados para el martes 29 de diciembre, ${user}. ¿Deseas crear uno en Calendario?`;
-      return `Tienes ${evs.length} evento(s) hoy: ${evs.map((e) => `${e.t}${e.h ? " (" + formatTime12(e.h) + ")" : ""}`).join(", ")}.`;
-    }
-    if (/memoria|recuerda/.test(q)) {
-      const mems = readJSON("memoria", []);
-      return `Mantengo ${BASE_MEMORIES + mems.length} memorias activas${mems.length ? `, incluyendo: "${mems[0]}"` : ""}. Puedes gestionarlas en Mi Panel.`;
-    }
-    if (/gracias/.test(q)) {
-      return `Siempre a tu servicio, ${user}.`;
-    }
-    return `Entendido, ${user}. He registrado tu consulta.`;
-  }
-
   async function sendToJarvis(raw) {
     const prompt = raw.trim();
     if (!prompt) return;
@@ -826,31 +794,41 @@
 
     if (statusEl) statusEl.textContent = "Procesando en núcleo J.A.R.V.I.S...";
 
-    if ((read("api_key", "") || "").trim()) {
+    try {
+      const response = await fetch(CHAT_API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: prompt })
+      });
+      const responseText = await response.text();
+      let data;
       try {
-        const data = await apiRequest("/api/assistant", {
-          method: "POST",
-          body: JSON.stringify({ prompt })
-        });
-        const reply = data.reply || "JARVIX procesó tu consulta.";
-        pushChat("model", reply);
-        if (statusEl) statusEl.textContent = `JARVIX · memoria de ${data.memory_days || 180} días`;
-        speakText(reply);
-        addXP(10);
-        return;
-      } catch (error) {
-        pushChat("model", `No pude conectar con JARVIX: ${error.message}`);
-        if (statusEl) statusEl.textContent = "Error al conectar con el Worker";
-        toast(error.message);
-        return;
+        data = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        data = null;
       }
-    }
 
-    const reply = localJarvisReply(prompt);
-    pushChat("model", reply);
-    if (statusEl) statusEl.textContent = "";
-    speakText(reply);
-    addXP(10);
+      if (!response.ok) {
+        const detail = data?.error || data?.message || responseText.trim()
+          || `Worker respondió ${response.status} ${response.statusText}.`;
+        throw new Error(detail);
+      }
+
+      const reply = typeof data?.reply === "string" ? data.reply.trim() : "";
+      if (!reply) {
+        throw new Error(data?.error || data?.message || responseText.trim()
+          || "El Worker devolvió una respuesta vacía.");
+      }
+      pushChat("model", reply);
+      if (statusEl) statusEl.textContent = "J.A.R.V.I.S. · Worker conectado";
+      speakText(reply);
+      addXP(10);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      pushChat("model", `Error al consultar el Worker: ${message}`);
+      if (statusEl) statusEl.textContent = "Error al conectar con el Worker";
+      toast(message);
+    }
   }
 
   $("ask-form")?.addEventListener("submit", (e) => {
@@ -2794,6 +2772,6 @@
   }
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("service-worker.js?v=9").catch(() => {});
+    navigator.serviceWorker.register("service-worker.js?v=10").catch(() => {});
   }
 })();
