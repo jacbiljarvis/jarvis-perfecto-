@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#050A12">
   <meta name="description" content="J.A.R.V.I.S. — Sistema de inteligencia personal holográfico estilo Iron Man.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Inter:wght@300;400;500;600&family=Orbitron:wght@400;500;600;700;800&family=Outfit:wght@200;300;400;500&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
   <!-- Marco de dispositivo responsive: 390x844 en escritorio, 100% fluido en móvil -->
@@ -25,9 +25,6 @@
 
     <!-- Botón flotante para abrir/cerrar el panel oculto -->
     <button class="fab" aria-label="Panel" onclick="goTo('panel')">⚙️</button>
-
-    <!-- Contenedor scrollable de pantallas -->
-    <div class="screen-viewport is-reactor-view" id="screen-viewport">
 
     <!-- Contenedor scrollable de pantallas -->
     <div class="screen-viewport is-reactor-view" id="screen-viewport">
@@ -65,6 +62,12 @@
 
         <!-- Escenario gigante del reactor ARC -->
         <div class="rx-stage">
+          <!-- Cabina HUD: anillo neón giratorio y núcleo pulsante (solo CSS) -->
+          <div class="hud-ring" aria-hidden="true">
+            <span class="hud-ring-ticks"></span>
+            <span class="hud-ring-arc"></span>
+            <span class="hud-core"></span>
+          </div>
           <button class="rx-trigger" id="big-reactor-trigger" type="button" aria-label="Reactor ARC Mark VII. Toque para activar pulso."></button>
         </div>
 
