@@ -12,7 +12,10 @@
   async function apiRequest(path, options = {}) {
     const key = (read("api_key", "") || "").trim();
     if (!key) throw new Error("Conecta JARVIX desde Inicio → Configurar conexión segura.");
-    const response = await fetch(`${getApiUrl()}${path}`, {
+    const requestUrl = `${getApiUrl()}${path}`;
+    const method = (options.method || "GET").toUpperCase();
+    console.info(`[JARVIX] ${method} ${requestUrl}`);
+    const response = await fetch(requestUrl, {
       ...options,
       headers: {
         "Content-Type": "application/json",
@@ -795,6 +798,7 @@
     if (statusEl) statusEl.textContent = "Procesando en núcleo J.A.R.V.I.S...";
 
     try {
+      console.info(`[JARVIX] POST ${CHAT_API_URL}`);
       const response = await fetch(CHAT_API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
