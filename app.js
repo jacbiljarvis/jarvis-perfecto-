@@ -2,7 +2,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const KEY_PREFIX = "jp_";
-  const CHAT_API_URL = "https://jarvis-perfecto.jacbiljarvis.workers.dev/api/chat";
+  const CHAT_API_URL = "https://jarvix-worker.jtsolucionesni.workers.dev/api/chat";
   const DEFAULT_API_URL = "https://jarvix-worker.jtsolucionesni.workers.dev";
 
   function getApiUrl() {

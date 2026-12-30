@@ -7,11 +7,12 @@
 // =====================================================================
 
 const RETENTION_DAYS = 180; // 6 meses de memoria JARVIX
+const ALLOWED_ORIGIN = "https://jacbiljarvis.github.io";
 
 // ---------- CORS Helpers ----------
 function corsHeaders() {
   return {
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
     "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type,X-Jarvix-Access",
     "Access-Control-Max-Age": "86400",
