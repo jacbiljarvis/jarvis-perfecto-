@@ -756,19 +756,68 @@ const WORKER_URL = "https://jarvix-worker.jtsolucionesni.workers.dev";
     if (currentScreen === "chat") renderChat();
   }
 
-  function speakText(text) {
-    if (read("habla", "1") === "0" || !window.speechSynthesis) return;
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text.replace(/[*#_`]/g, ""));
-      u.lang = "es-NI";
-      const voice = window.speechSynthesis.getVoices().find((v) => v.lang.startsWith("es"));
-      if (voice) u.voice = voice;
-      u.pitch = 0.88;
-      u.rate = 1.02;
-      window.speechSynthesis.speak(u);
-    } catch {}
+  let audioCtx, audioSource, voiceTurn = 0;
+  function unlockAudio() {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx.resume();
   }
+  function stopVoice() {
+    voiceTurn++;
+    try { audioSource?.stop(); } catch {}
+  }
+  document.addEventListener("pointerdown", unlockAudio, true);
+  document.addEventListener("keydown", unlockAudio, true);
+  document.addEventListener("click", (e) => {
+    if (e.target.closest?.("#btn-mic, #btn-rx-mic")) stopVoice();
+    setTimeout(() => { if (read("habla", "1") === "0") stopVoice(); });
+  }, true);
+
+  async function speakText(text) {
+    if (read("habla", "1") === "0") return;
+    stopVoice();
+    const turn = voiceTurn;
+    try {
+      const res = await fetch(`${WORKER_URL}/tts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text.replace(/[*#_`]/g, ""), voice: read("voz", "jarvis") }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+      unlockAudio();
+      const buffer = await audioCtx.decodeAudioData(await res.arrayBuffer());
+      if (turn !== voiceTurn || read("habla", "1") === "0") return;
+      audioSource = audioCtx.createBufferSource();
+      audioSource.buffer = buffer;
+      audioSource.connect(audioCtx.destination);
+      audioSource.start();
+    } catch (err) {
+      toast(`Voz: ${err.message}`);
+    }
+  }
+
+  const voiceBar = document.createElement("div");
+  voiceBar.style.cssText = "display:flex;gap:8px;margin:8px 0";
+  const paintVoices = () => voiceBar.querySelectorAll("button").forEach((b) => {
+    const active = b.dataset.voice === read("voz", "jarvis");
+    b.setAttribute("aria-pressed", String(active));
+    b.style.background = active ? "#00d4ff" : "transparent";
+    b.style.color = active ? "#000" : "#00d4ff";
+  });
+  [["jarvis", "Jarvis"], ["gracioso", "Chistoso"], ["psicologo", "Psicólogo"]].forEach(([id, label]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.voice = id;
+    b.textContent = label;
+    b.style.cssText = "flex:1;padding:10px;border:1px solid #00d4ff;border-radius:10px";
+    b.addEventListener("click", () => {
+      stopVoice();
+      write("voz", id);
+      paintVoices();
+    });
+    voiceBar.appendChild(b);
+  });
+  document.getElementById("chat-status")?.after(voiceBar);
+  paintVoices();
 
   async function sendToJarvis(raw) {
     const prompt = raw.trim();
@@ -797,7 +846,7 @@ const WORKER_URL = "https://jarvix-worker.jtsolucionesni.workers.dev";
       const response = await fetch(requestUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: prompt })
+        body: JSON.stringify({ message: prompt, voice: read("voz", "jarvis") })
       });
       const responseText = await response.text();
       let data;
