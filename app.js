@@ -6,7 +6,13 @@
   const DEFAULT_API_URL = "https://jarvix-worker.jtsolucionesni.workers.dev";
 
   function getApiUrl() {
-    return (read("api_url", DEFAULT_API_URL) || DEFAULT_API_URL).replace(/\/+$/, "");
+    const configuredUrl = (read("api_url", DEFAULT_API_URL) || DEFAULT_API_URL).replace(/\/+$/, "");
+    const apiUrl = configuredUrl.replace(
+      "jarvis-worker.jtsolucionesni.workers.dev",
+      "jarvix-worker.jtsolucionesni.workers.dev"
+    );
+    if (apiUrl !== configuredUrl) write("api_url", apiUrl);
+    return apiUrl;
   }
 
   async function apiRequest(path, options = {}) {
@@ -2776,6 +2782,6 @@
   }
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("service-worker.js?v=10").catch(() => {});
+    navigator.serviceWorker.register("service-worker.js?v=11").catch(() => {});
   }
 })();
