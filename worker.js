@@ -9,10 +9,9 @@
 const RETENTION_DAYS = 180; // 6 meses de memoria JARVIX
 
 // ---------- CORS Helpers ----------
-function corsHeaders(request) {
-  const origin = request.headers.get("Origin") || "*";
+function corsHeaders() {
   return {
-    "Access-Control-Allow-Origin": origin === "null" ? "*" : origin,
+    "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type,X-Jarvix-Access",
     "Access-Control-Max-Age": "86400",
@@ -26,7 +25,7 @@ function json(data, status = 200, request = null) {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
-      ...(request ? corsHeaders(request) : {}),
+      ...(request ? corsHeaders() : {}),
     },
   });
 }
@@ -74,21 +73,55 @@ function getApiKey(env) {
 
 async function fetchGemini(apiKeys, body, model = "gemini-2.0-flash") {
   let response;
+  let lastError;
   for (const apiKey of apiKeys) {
-    response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify(body),
-      }
-    );
-    if (response.status !== 401 && response.status !== 429) return response;
+    try {
+      response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          body: JSON.stringify(body),
+        }
+      );
+      if (![401, 403, 429].includes(response.status) && response.status < 500) return response;
+    } catch (error) {
+      lastError = error;
+    }
   }
-  return response;
+  if (response) return response;
+  throw lastError || new Error("No hay llaves Gemini configuradas.");
+}
+
+async function handleChat(request, env) {
+  const body = await readJson(request);
+  const message = String(body.message || "").trim();
+  if (!message) return json({ reply: "Escribe un mensaje para que pueda ayudarte." }, 400, request);
+
+  const apiKeys = getApiKey(env);
+  if (!apiKeys.length) {
+    return json({ reply: "El asistente está disponible, pero todavía no tiene una llave de IA configurada." }, 200, request);
+  }
+
+  try {
+    const response = await fetchGemini(apiKeys, {
+      systemInstruction: {
+        parts: [{ text: "Eres JARVIS, un asistente personal. Responde en español, de forma clara y breve." }],
+      },
+      contents: [{ role: "user", parts: [{ text: message }] }],
+    });
+    const data = await response.json().catch(() => ({}));
+    const reply = data?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
+    if (response.ok && reply) return json({ reply }, 200, request);
+    console.error("Gemini chat request failed:", response.status);
+  } catch (error) {
+    console.error("Gemini chat request failed:", error);
+  }
+
+  return json({ reply: "No pude conectar con el asistente de IA ahora mismo. Inténtalo de nuevo en un momento." }, 200, request);
 }
 
 // ---------- Safe D1 Helpers ----------
@@ -719,7 +752,7 @@ export default {
 
     // 1) CORS Preflight (CRÍTICO para GitHub Pages -> Worker)
     if (method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders(request) });
+      return new Response(null, { status: 204, headers: corsHeaders() });
     }
 
     // 2) Webhook; la verificación se configura como secreto remoto.
@@ -775,6 +808,13 @@ export default {
     // 3) Salud pública mínima sin datos sensibles
     if (path === "/" || path === "/health") {
       return json({ service: "jarvix-worker", status: "online", retention_days: RETENTION_DAYS }, 200, request);
+    }
+
+    if (path === "/api/chat") {
+      if (method !== "POST") {
+        return json({ reply: "Método no permitido." }, 405, request);
+      }
+      return handleChat(request, env);
     }
 
     // 4) Todas las rutas /api/* requieren Authorization: Bearer ADMIN_KEY
