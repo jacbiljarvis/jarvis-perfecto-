@@ -98,7 +98,7 @@ async function fetchGemini(apiKeys, body, model = "gemini-2.0-flash") {
 
 async function handleChat(request, env) {
   const body = await readJson(request);
-  const message = String(body.message || "").trim();
+  const message = String(body?.message || "").trim();
   if (!message) return json({ reply: "Escribe un mensaje para que pueda ayudarte." }, 400, request);
 
   const apiKeys = getApiKey(env);
