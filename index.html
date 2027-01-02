@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#05070D">
   <meta name="description" content="J.A.R.V.I.S. — Sistema de inteligencia personal holográfico estilo Iron Man.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,6 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Inter:wght@300;400;500;600&family=Orbitron:wght@400;500;600;700;800&family=Outfit:wght@200;300;400;500&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="jarvis-premium.css">
 </head>
 <body>
   <!-- Marco de dispositivo responsive: 390x844 en escritorio, 100% fluido en móvil -->
@@ -23,11 +24,13 @@
     <div class="ambient-aurora" aria-hidden="true"></div>
     <div class="hud-vignette" aria-hidden="true"></div>
 
-    <!-- Botón flotante para abrir/cerrar el panel oculto -->
-    <button class="fab" aria-label="Panel" onclick="goTo('panel')">⚙️</button>
-
-    <!-- Contenedor scrollable de pantallas -->
-    <div class="screen-viewport is-reactor-view" id="screen-viewport">
+    <!-- Botón flotante para abrir el panel (icono Lucide settings) -->
+    <button class="fab" type="button" aria-label="Panel" data-go="panel">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01A1.65 1.65 0 0 0 10 3.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51.99H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+    </button>
 
     <!-- Contenedor scrollable de pantallas -->
     <div class="screen-viewport is-reactor-view" id="screen-viewport">
@@ -373,7 +376,7 @@
           </button>
           <div class="panel-brand-title">
             <h1 class="jarvis-wordmark">J.A.R.V.I.S.</h1>
-            <p class="jarvis-tagline"><span>◆</span> JUST A RATHER VERY INTELLIGENT SYSTEM <span>◆</span></p>
+            <p class="jarvis-tagline">JUST A RATHER VERY INTELLIGENT SYSTEM</p>
           </div>
           <button class="icon-orb" type="button" id="btn-quick-settings" aria-label="Preferencias avanzadas">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -805,7 +808,7 @@
 
         <div class="glass-panel">
           <div class="form-card-head">
-            <span class="plus-orb" aria-hidden="true">✓</span>
+            <span class="plus-orb" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
             <div>
               <h3>Tareas prioritarias</h3>
               <p>SINCRONIZACIÓN DIARIA</p>
@@ -991,7 +994,7 @@
           <button type="button" data-pin-key="7">7</button>
           <button type="button" data-pin-key="8">8</button>
           <button type="button" data-pin-key="9">9</button>
-          <button type="button" class="pm-key-fn" data-pin-key="back" aria-label="Borrar">⌫</button>
+          <button type="button" class="pm-key-fn" data-pin-key="back" aria-label="Borrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><path d="m18 9-6 6"/><path d="m12 9 6 6"/></svg></button>
           <button type="button" data-pin-key="0">0</button>
           <button type="button" class="pm-key-ok" data-pin-key="ok" aria-label="Confirmar">OK</button>
         </div>
@@ -1120,7 +1123,7 @@
                 <h3>Actividad del Sistema</h3>
                 <span class="pm-panel-sub" id="pm-summary-mem">Memoria: 0 ítems · 0 KB</span>
               </div>
-              <button type="button" class="pm-range-btn" id="pm-range-btn">7 días ▾</button>
+              <button type="button" class="pm-range-btn" id="pm-range-btn">7 días</button>
             </div>
             <div id="pm-activity-chart" class="pm-chart-host"></div>
             <div class="pm-chart-legend">

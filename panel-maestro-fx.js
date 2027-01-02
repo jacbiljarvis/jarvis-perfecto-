@@ -819,7 +819,7 @@
     rangeBtn.addEventListener("click", () => {
       const next = activeRange === "7d" ? "30d" : "7d";
       setRange(next);
-      rangeBtn.textContent = next === "7d" ? "7 días ▾" : "30 días ▾";
+      rangeBtn.textContent = next === "7d" ? "7 días" : "30 días";
     });
   }
   if (document.readyState === "loading") {

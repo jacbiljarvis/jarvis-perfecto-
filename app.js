@@ -2840,6 +2840,6 @@ const WORKER_URL = "https://jarvix-worker.jtsolucionesni.workers.dev";
   }
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("service-worker.js?v=12").catch(() => {});
+    navigator.serviceWorker.register("service-worker.js?v=16").catch(() => {});
   }
 })();

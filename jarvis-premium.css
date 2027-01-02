@@ -1,0 +1,911 @@
+/* ============================================================
+   J.A.R.V.I.S. — PREMIUM DESIGN SYSTEM
+   Paleta estricta:
+     Fondo:  #05070D
+     Dorado: #FFC46B
+     Cyan:   #00E5FF  (brillo intenso SOLO en el reactor)
+     Texto:  #FFFFFF
+   ============================================================ */
+
+:root {
+  --jp-bg: #05070D;
+  --jp-surface: rgba(11, 15, 25, 0.68);
+  --jp-surface-strong: rgba(14, 18, 30, 0.84);
+  --jp-surface-input: rgba(5, 7, 13, 0.78);
+  --jp-gold: #FFC46B;
+  --jp-gold-deep: #D99B42;
+  --jp-gold-border: rgba(255, 196, 107, 0.28);
+  --jp-gold-soft: rgba(255, 196, 107, 0.14);
+  --jp-cyan: #00E5FF;
+  --jp-cyan-soft: rgba(0, 229, 255, 0.22);
+  --jp-cyan-dim: rgba(0, 229, 255, 0.10);
+  --jp-white: #FFFFFF;
+  --jp-white-80: rgba(255, 255, 255, 0.80);
+  --jp-white-58: rgba(255, 255, 255, 0.58);
+  --jp-radius-card: 24px;
+  --jp-radius-btn: 16px;
+  --jp-btn-grad: linear-gradient(135deg, #FFC46B 0%, #E0A248 100%);
+
+  /* Sincronizar tokens base de style.css */
+  --bg: #05070D;
+  --bg-deep: #05070D;
+  --glass: rgba(11, 15, 25, 0.68);
+  --glass-strong: rgba(14, 18, 30, 0.84);
+  --glass-input: rgba(5, 7, 13, 0.78);
+  --cyan: #00E5FF;
+  --cyan-soft: rgba(0, 229, 255, 0.22);
+  --cyan-dim: rgba(0, 229, 255, 0.10);
+  --neon-blue: #00E5FF;
+  --neon-blue-soft: rgba(0, 229, 255, 0.22);
+  --neon-blue-dim: rgba(0, 229, 255, 0.10);
+  --gold: #FFC46B;
+  --gold-soft: rgba(255, 196, 107, 0.28);
+  --gold-dim: rgba(255, 196, 107, 0.12);
+  --green: #FFC46B;
+  --text: #FFFFFF;
+  --text-muted: rgba(255, 255, 255, 0.74);
+  --text-dim: rgba(255, 255, 255, 0.52);
+  --radius-card: 24px;
+  --radius-sm: 16px;
+}
+
+/* ============================================================
+   BASE, FONDO Y PREVENCIÓN DE DESBORDAMIENTO (360px+)
+   ============================================================ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background: var(--jp-bg) !important;
+  color: var(--jp-white) !important;
+  overflow-x: hidden !important;
+  max-width: 100vw;
+}
+
+.device-shell {
+  background: var(--jp-bg) !important;
+  color: var(--jp-white) !important;
+  overflow-x: hidden !important;
+  border-color: rgba(255, 196, 107, 0.18) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72) !important;
+}
+
+.screen-viewport,
+.screen,
+.pm-screen,
+.pm-scroll,
+.pm-master-layout,
+.pm-master-main {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow-x: hidden !important;
+}
+
+.screen {
+  background: transparent;
+  color: var(--jp-white);
+}
+
+/* Atmósfera sobria: solo el reactor lleva luz protagonista */
+.ambient-aurora {
+  opacity: 0.22 !important;
+  filter: blur(48px) !important;
+  background: radial-gradient(circle at 50% 38%, rgba(0, 229, 255, 0.16), transparent 58%) !important;
+}
+
+.hud-vignette {
+  background: radial-gradient(ellipse at 50% 42%, transparent 32%, rgba(5, 7, 13, 0.88) 100%) !important;
+}
+
+.pm-aurora,
+.pm-scanlines {
+  opacity: 0.16 !important;
+}
+
+/* ============================================================
+   TIPOGRAFÍA — Títulos dorados, texto blanco
+   ============================================================ */
+h1,
+h2,
+h3,
+h4,
+.rx-title,
+.rx-name,
+.jarvis-wordmark,
+.identity-name,
+.screen-head strong,
+.cal-month,
+.pm-title-white,
+.pm-title-cyan,
+.pm-users-head h3,
+.pm-panel-head h3,
+.crm-panel-head h3,
+.greeting-name,
+.mod-title {
+  color: var(--jp-gold) !important;
+  background: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+
+p,
+span,
+label,
+small,
+li,
+dd,
+dt,
+strong,
+.rx-listen-sub,
+.jarvis-tagline,
+.identity-sub,
+.pm-owner-sub,
+.pm-panel-sub,
+.pm-user-handle,
+.crm-muted {
+  color: var(--jp-white-80);
+}
+
+strong,
+.rx-listen-title,
+.pm-user-name-row strong,
+.pm-kpi-copy strong,
+.pm-gauge-center strong {
+  color: var(--jp-white) !important;
+}
+
+/* Marca de agua sutil y sobria */
+.rx-watermark {
+  color: rgba(255, 196, 107, 0.05) !important;
+  text-shadow: none !important;
+}
+
+.rx-mark {
+  color: var(--jp-white-58) !important;
+  text-shadow: none !important;
+}
+
+.rx-title-rule i,
+.rx-divider i {
+  background: rgba(255, 196, 107, 0.45) !important;
+  box-shadow: none !important;
+}
+
+.jarvis-tagline span {
+  color: var(--jp-gold) !important;
+}
+
+/* ============================================================
+   SOLO EL REACTOR BRILLA FUERTE (CYAN #00E5FF + DORADO #FFC46B)
+   ============================================================ */
+.screen-reactor #big-reactor-canvas {
+  filter:
+    drop-shadow(0 0 28px rgba(0, 229, 255, 0.65))
+    drop-shadow(0 0 54px rgba(255, 196, 107, 0.34)) !important;
+}
+
+.rx-stage {
+  position: relative;
+}
+
+.rx-stage::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(310px, 84vw);
+  height: min(310px, 84vw);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(0, 229, 255, 0.30) 0%, rgba(255, 196, 107, 0.16) 44%, rgba(5, 7, 13, 0) 74%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.rx-mini-arc-wrap {
+  filter:
+    drop-shadow(0 0 14px rgba(0, 229, 255, 0.72))
+    drop-shadow(0 0 22px rgba(255, 196, 107, 0.38)) !important;
+}
+
+.pm-reactor-orb {
+  filter:
+    drop-shadow(0 0 16px rgba(0, 229, 255, 0.75))
+    drop-shadow(0 0 28px rgba(255, 196, 107, 0.40)) !important;
+}
+
+.pm-dock-core {
+  background: radial-gradient(circle, rgba(0, 32, 48, 0.96), #05070D) !important;
+  border: 1.5px solid var(--jp-gold) !important;
+  box-shadow:
+    0 0 24px rgba(0, 229, 255, 0.68),
+    0 0 36px rgba(255, 196, 107, 0.42) !important;
+}
+
+.avatar-reactor-wrap .av-core {
+  border-color: var(--jp-gold) !important;
+  box-shadow:
+    0 0 26px rgba(0, 229, 255, 0.46),
+    0 0 42px rgba(255, 196, 107, 0.32),
+    inset 0 0 20px rgba(0, 229, 255, 0.24) !important;
+}
+
+.rx-pwr-btn {
+  border: 1px solid rgba(255, 196, 107, 0.28) !important;
+  background: rgba(11, 15, 25, 0.62) !important;
+  border-radius: 16px !important;
+  min-height: 36px;
+  padding: 4px 14px !important;
+  box-shadow: none !important;
+}
+
+.screen-reactor {
+  padding-top: calc(8px + var(--safe-t)) !important;
+  padding-bottom: 0 !important;
+}
+
+.screen-reactor .rx-caption {
+  margin-bottom: 6px !important;
+  gap: 3px !important;
+}
+
+.screen-reactor .rx-listen-bar {
+  margin-bottom: 6px !important;
+  padding: 6px 10px !important;
+}
+
+.screen-reactor .rx-bottom-nav {
+  position: relative !important;
+  margin-top: auto !important;
+  flex-shrink: 0 !important;
+}
+
+.rx-pwr-btn strong {
+  color: var(--jp-gold) !important;
+  text-shadow: none !important;
+}
+
+.rx-pwr-line {
+  background: rgba(255, 196, 107, 0.32) !important;
+  box-shadow: none !important;
+}
+
+/* ============================================================
+   TARJETAS Y PANELES — Radio 24px, borde dorado suave, translúcido
+   ============================================================ */
+.glass-panel,
+.panel-stat-card,
+.module-glass,
+.action-glass,
+.stat-mini,
+.cal-card,
+.energy-card,
+.task-card,
+.hud-modal,
+.pm-glass-panel,
+.pm-stat-card,
+.pm-user-card,
+.pm-add-form,
+.pm-confirm-card,
+.pm-pin-card,
+.pm-agent-panel,
+.pm-agent-profile,
+.pm-company-panel,
+.crm-card,
+.crm-panel,
+.msg-bubble,
+.chat-bubble,
+.energy-hero,
+.rx-listen-bar {
+  background: var(--jp-surface) !important;
+  border: 1px solid var(--jp-gold-border) !important;
+  border-radius: var(--jp-radius-card) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42) !important;
+}
+
+.pm-glass-panel::before,
+.pm-user-card::before,
+.pm-stat-card::before {
+  background: linear-gradient(90deg, transparent, rgba(255, 196, 107, 0.42), transparent) !important;
+  opacity: 0.55 !important;
+}
+
+/* Diferenciación sobria en sistema #05070D / #FFC46B / #00E5FF / #FFFFFF */
+.pm-user-card.is-pro,
+.pm-stat-gold {
+  border-color: rgba(255, 196, 107, 0.52) !important;
+  background: rgba(24, 20, 14, 0.72) !important;
+}
+
+.pm-user-card.is-free,
+.pm-stat-blue,
+.pm-stat-cyan {
+  border-color: rgba(255, 196, 107, 0.24) !important;
+  background: rgba(11, 15, 25, 0.68) !important;
+}
+
+.pm-user-card.is-blocked,
+.pm-stat-red {
+  border-color: rgba(255, 196, 107, 0.46) !important;
+  border-style: dashed !important;
+  background: rgba(18, 16, 14, 0.76) !important;
+}
+
+.pm-stat-card strong,
+.pm-stat-blue strong,
+.pm-stat-gold strong,
+.pm-stat-cyan strong,
+.pm-stat-red strong {
+  color: var(--jp-white) !important;
+  text-shadow: none !important;
+}
+
+.xp-card,
+.xp-bar-card {
+  background: var(--jp-surface) !important;
+  border: 1px solid var(--jp-gold-border) !important;
+  border-radius: var(--jp-radius-card) !important;
+  box-shadow: none !important;
+}
+
+.switch-track,
+.toggle-switch.is-on .toggle-track,
+.hud-switch.is-on {
+  background: var(--jp-btn-grad) !important;
+  border-color: var(--jp-gold) !important;
+  box-shadow: none !important;
+}
+
+/* Quitar colores fuera del sistema en puntos, badges y barras */
+.dot-green,
+.pm-dot-green,
+.rx-notif-dot,
+.pm-admin-dot,
+.pm-orb-blue,
+.pm-leg-dot.blue,
+.pm-region-list i.blue,
+.pm-region-list i.mint {
+  background: var(--jp-gold) !important;
+  box-shadow: none !important;
+}
+
+.pm-leg-dot.gold,
+.pm-region-list i.gold {
+  background: var(--jp-cyan) !important;
+  box-shadow: none !important;
+}
+
+.status-badge,
+.pm-live-badge,
+.pm-status-strip,
+.pm-local-note,
+.panel-status-notice,
+.pm-tag,
+.pm-u-status,
+.pm-metric {
+  background: rgba(14, 18, 30, 0.72) !important;
+  border: 1px solid rgba(255, 196, 107, 0.24) !important;
+  color: var(--jp-white-80) !important;
+  box-shadow: none !important;
+}
+
+.pm-tag-pro,
+.pm-u-status.is-ok,
+.pm-status-right,
+.pm-health-sub {
+  color: var(--jp-gold) !important;
+}
+
+.pm-kpi-icon,
+.pm-kpi-bar b,
+.pm-m-top svg,
+.pm-globe-title svg,
+.pm-u-crown,
+.pm-crown-mini {
+  color: var(--jp-gold) !important;
+  stroke: var(--jp-gold) !important;
+  fill: none;
+  filter: none !important;
+}
+
+.pm-crown-mini {
+  fill: var(--jp-gold) !important;
+}
+
+.pm-u-crown {
+  background: var(--jp-btn-grad) !important;
+  box-shadow: none !important;
+}
+
+.pm-u-crown svg {
+  fill: var(--jp-bg) !important;
+  stroke: none !important;
+}
+
+.pm-kpi-bar b,
+.pm-m-bar b {
+  background: var(--jp-btn-grad) !important;
+  box-shadow: none !important;
+}
+
+.pm-u-avatar,
+.pm-u-avatar.is-pro,
+.pm-u-avatar.is-blocked {
+  background: rgba(14, 18, 30, 0.88) !important;
+  border: 1px solid rgba(255, 196, 107, 0.45) !important;
+  color: var(--jp-gold) !important;
+  box-shadow: none !important;
+}
+
+.pm-globe-stage {
+  background: rgba(5, 7, 13, 0.84) !important;
+  border: 1px solid rgba(255, 196, 107, 0.22) !important;
+  border-radius: 18px !important;
+}
+
+.pm-globe-pill {
+  background: rgba(11, 15, 25, 0.90) !important;
+  border: 1px solid rgba(255, 196, 107, 0.45) !important;
+  color: var(--jp-gold) !important;
+  box-shadow: none !important;
+}
+
+.pm-coords {
+  color: var(--jp-white-58) !important;
+}
+
+.xp-fill {
+  background: var(--jp-btn-grad) !important;
+  box-shadow: none !important;
+}
+
+.xp-track {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 196, 107, 0.18) !important;
+}
+
+/* ============================================================
+   BOTONES — Mínimo 48px de alto, radio 16px, degradado dorado
+   ============================================================ */
+.btn-neon-blue,
+.btn-gold,
+.pill-send,
+.pm-btn-gold,
+.pm-logout-btn,
+.pm-btn-danger,
+.pm-key-ok,
+.pm-agent-state,
+.crm-btn-primary,
+.crm-btn-gold,
+.btn-primary,
+button[type="submit"]:not(.pm-dock-btn) {
+  min-height: 48px !important;
+  border-radius: var(--jp-radius-btn) !important;
+  background: var(--jp-btn-grad) !important;
+  color: #05070D !important;
+  border: 1px solid rgba(255, 196, 107, 0.65) !important;
+  box-shadow: none !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em;
+  text-shadow: none !important;
+  transition: transform 0.12s ease, opacity 0.15s ease !important;
+}
+
+.btn-neon-blue:active,
+.btn-gold:active,
+.pill-send:active,
+.pm-btn-gold:active,
+.pm-logout-btn:active,
+.pm-btn-danger:active,
+.pm-key-ok:active,
+button[type="submit"]:active {
+  transform: scale(0.97);
+  opacity: 0.92;
+}
+
+.btn-neon-blue *,
+.btn-gold *,
+.pill-send svg,
+.pm-btn-gold *,
+.pm-logout-btn * {
+  color: #05070D !important;
+  stroke: #05070D !important;
+}
+
+/* Botones secundarios / controles / chips: oscuros, apagados, borde dorado suave */
+.pm-ctrl-btn,
+.pm-ctrl-pro,
+.pm-ctrl-danger,
+.pm-ctrl-ok,
+.pm-btn-ghost,
+.pm-chip,
+.pm-range-btn,
+.pm-link-btn,
+.pm-lvl-btns button,
+.pm-company-nav-btn,
+.pref-row,
+.task-row {
+  min-height: 48px !important;
+  border-radius: var(--jp-radius-btn) !important;
+  background: rgba(14, 18, 30, 0.72) !important;
+  border: 1px solid rgba(255, 196, 107, 0.28) !important;
+  color: var(--jp-white) !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+.pm-chip.is-active,
+.pm-company-nav-btn.is-active,
+.pm-ctrl-pro {
+  background: var(--jp-btn-grad) !important;
+  color: #05070D !important;
+  border-color: var(--jp-gold) !important;
+}
+
+.pm-ctrl-pro * {
+  color: #05070D !important;
+}
+
+/* Orbes / iconos compactos / FAB */
+.fab {
+  position: fixed !important;
+  top: calc(12px + var(--safe-t)) !important;
+  right: 12px !important;
+  bottom: auto !important;
+  width: 48px !important;
+  height: 48px !important;
+  min-height: 48px !important;
+  border-radius: 16px !important;
+  background: rgba(11, 15, 25, 0.78) !important;
+  border: 1px solid rgba(255, 196, 107, 0.36) !important;
+  color: var(--jp-gold) !important;
+  box-shadow: none !important;
+  z-index: 25 !important;
+  display: none !important; /* Mi Panel ya tiene acceso directo en el nav principal sin tapar headers */
+}
+
+.icon-orb,
+.rx-orb-btn,
+.pm-icon-btn,
+.pm-icon-gold,
+.pm-admin-orb,
+.pill-mic,
+.rx-listen-mic {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 16px !important;
+  background: rgba(14, 18, 30, 0.76) !important;
+  border: 1px solid rgba(255, 196, 107, 0.28) !important;
+  color: var(--jp-gold) !important;
+  box-shadow: none !important;
+}
+
+.icon-orb svg,
+.rx-orb-btn svg,
+.pm-icon-btn svg,
+.pill-mic svg,
+.rx-listen-mic svg {
+  stroke: var(--jp-gold) !important;
+  filter: none !important;
+}
+
+.rx-listen-mic svg rect {
+  fill: var(--jp-gold) !important;
+}
+
+.pm-admin-ring {
+  border-color: rgba(255, 196, 107, 0.35) !important;
+}
+
+.pm-admin-monogram,
+.pm-admin-orb small {
+  color: var(--jp-gold) !important;
+  text-shadow: none !important;
+}
+
+.pm-keypad button {
+  min-height: 48px !important;
+  border-radius: 16px !important;
+  background: rgba(14, 18, 30, 0.76) !important;
+  border: 1px solid rgba(255, 196, 107, 0.26) !important;
+  color: var(--jp-white) !important;
+  box-shadow: none !important;
+}
+
+.pm-keypad .pm-key-ok {
+  background: var(--jp-btn-grad) !important;
+  color: #05070D !important;
+  border-color: var(--jp-gold) !important;
+}
+
+.modal-close,
+.pm-mini-close,
+.pm-del-user,
+.pm-agent-profile-close {
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 12px !important;
+  background: rgba(14, 18, 30, 0.80) !important;
+  border: 1px solid rgba(255, 196, 107, 0.28) !important;
+  color: var(--jp-gold) !important;
+}
+
+/* ============================================================
+   INPUTS Y BARRA "Pregunta a JARVIS..."
+   ============================================================ */
+input,
+select,
+textarea {
+  background: var(--jp-surface-input) !important;
+  border: 1px solid rgba(255, 196, 107, 0.28) !important;
+  border-radius: 16px !important;
+  color: var(--jp-white) !important;
+  min-height: 48px;
+  box-shadow: none !important;
+  max-width: 100%;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: rgba(255, 255, 255, 0.45) !important;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none !important;
+  border-color: var(--jp-gold) !important;
+  box-shadow: 0 0 0 2px rgba(255, 196, 107, 0.16) !important;
+}
+
+.jarvis-pill-bar {
+  background: rgba(11, 15, 25, 0.86) !important;
+  border: 1px solid rgba(255, 196, 107, 0.34) !important;
+  border-radius: 24px !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.50) !important;
+  padding: 5px 6px !important;
+}
+
+.jarvis-pill-bar input {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  min-height: 44px;
+}
+
+.jarvis-pill-bar .pill-send {
+  min-width: 48px !important;
+  width: 48px !important;
+  height: 48px !important;
+  padding: 0 !important;
+}
+
+/* ============================================================
+   NAVEGACIÓN INFERIOR — Sobria, limpia, sin exceso de glow
+   ============================================================ */
+.rx-nav-arch path:first-of-type {
+  fill: rgba(5, 7, 13, 0.92);
+}
+
+.rx-nav-arch path:last-of-type {
+  stroke: rgba(255, 196, 107, 0.34);
+}
+
+.rx-nav-btn,
+.hud-nav-btn,
+.pm-dock-btn {
+  color: var(--jp-white-58) !important;
+  text-shadow: none !important;
+}
+
+.rx-nav-btn svg,
+.hud-nav-btn svg,
+.pm-dock-btn svg {
+  stroke: currentColor !important;
+  filter: none !important;
+}
+
+.rx-nav-btn.is-active,
+.hud-nav-btn.is-active,
+.pm-dock-btn.is-active {
+  color: var(--jp-gold) !important;
+  text-shadow: none !important;
+}
+
+.hud-nav,
+.pm-bottom-dock {
+  background: rgba(5, 7, 13, 0.92) !important;
+  border-top: 1px solid rgba(255, 196, 107, 0.24) !important;
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.56) !important;
+}
+
+.pm-dock-core small {
+  background: #05070D !important;
+  border-color: rgba(255, 196, 107, 0.55) !important;
+  color: var(--jp-gold) !important;
+  text-shadow: none !important;
+}
+
+/* Muted toast */
+.hud-toast {
+  background: rgba(11, 15, 25, 0.94) !important;
+  border: 1px solid rgba(255, 196, 107, 0.42) !important;
+  border-radius: 16px !important;
+  color: var(--jp-white) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65) !important;
+}
+
+/* Desactivar tema claro discordante para mantener identidad #05070D */
+body.theme-light {
+  --bg: #05070D !important;
+  --bg-deep: #05070D !important;
+  --text: #FFFFFF !important;
+  background: #05070D !important;
+}
+
+/* Quitar brillos planos de texto en gauges y etiquetas */
+.pm-gauge-center small,
+.pm-lvl-btns strong {
+  color: var(--jp-gold) !important;
+  text-shadow: none !important;
+}
+
+/* ============================================================
+   ADAPTACIÓN PERFECTA PARA CELULAR 360px (SIN DESBORDAMIENTO)
+   ============================================================ */
+@media (max-width: 400px) {
+  .screen {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  .screen-reactor {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+
+  .rx-title {
+    font-size: clamp(18px, 6vw, 24px) !important;
+    letter-spacing: 0.14em !important;
+  }
+
+  .rx-name {
+    font-size: clamp(18px, 6vw, 24px) !important;
+    letter-spacing: 0.12em !important;
+  }
+
+  .rx-nav-items {
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+  }
+
+  .rx-nav-btn span,
+  .hud-nav-btn span,
+  .pm-dock-btn span {
+    font-size: 7.5px !important;
+    letter-spacing: 0 !important;
+    white-space: nowrap !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  .hud-nav {
+    display: grid !important;
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    padding-left: 2px !important;
+    padding-right: 2px !important;
+    gap: 1px !important;
+  }
+
+  .hud-nav-btn {
+    min-width: 0 !important;
+    padding-left: 1px !important;
+    padding-right: 1px !important;
+  }
+
+  .mod-status-card,
+  .stat-mini,
+  .kpi-chip {
+    border-color: rgba(255, 196, 107, 0.26) !important;
+    background: rgba(11, 15, 25, 0.72) !important;
+    border-radius: 18px !important;
+    box-shadow: none !important;
+  }
+
+  .mod-status-card *,
+  .stat-mini * {
+    text-shadow: none !important;
+  }
+
+  .jarvis-pill-bar {
+    position: relative !important;
+    z-index: 8 !important;
+    background: rgba(11, 15, 25, 0.96) !important;
+  }
+
+  .jarvis-pill-bar input {
+    background: rgba(11, 15, 25, 0.96) !important;
+  }
+
+  .mod-grid-2x2,
+  .panel-stats-grid,
+  .pm-stats-grid,
+  .pm-charts-grid,
+  .pm-user-metrics,
+  .pm-user-actions {
+    gap: 8px !important;
+  }
+
+  .panel-stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  .pm-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .pm-charts-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .pm-filter-chips {
+    flex-wrap: wrap !important;
+  }
+
+  .pm-chip {
+    flex: 1 1 calc(50% - 6px) !important;
+    min-width: 0 !important;
+  }
+
+  .pm-header {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .pm-head-actions {
+    margin-left: auto;
+  }
+
+  .pm-globe-foot {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 4px !important;
+  }
+
+  .pm-region-list {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .pm-add-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .pm-user-actions {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .glass-panel,
+  .panel-stat-card,
+  .module-glass,
+  .action-glass,
+  .pm-glass-panel,
+  .pm-user-card,
+  .pm-stat-card {
+    border-radius: 24px !important;
+  }
+
+  .jarvis-pill-bar {
+    gap: 6px !important;
+  }
+}
